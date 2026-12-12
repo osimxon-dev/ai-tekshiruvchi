@@ -2,6 +2,8 @@ import type { ChatResponse, DocumentDto } from "@hujjat/shared";
 
 export interface BotUser {
   id: string;
+  /** true bo'lsa throttle tekshirilmaydi. */
+  unlimited: boolean;
 }
 
 export interface IncomingFile {

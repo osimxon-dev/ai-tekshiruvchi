@@ -3,6 +3,8 @@ import type { DocumentStatus, SupportedExtension } from "@hujjat/shared";
 export interface User {
   id: string;
   telegramId: number;
+  /** true bo'lsa rate limit tekshirilmaydi (bazada qo'lda yoqiladi). */
+  unlimited: boolean;
   createdAt: string;
 }
 

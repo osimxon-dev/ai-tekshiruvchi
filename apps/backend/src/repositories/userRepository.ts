@@ -10,10 +10,17 @@ export interface UserRepository {
 interface UserRow {
   id: string;
   telegram_id: number;
+  /** Migratsiya hali qo'llanmagan bazada ustun bo'lmasligi mumkin. */
+  unlimited?: boolean | null;
   created_at: string;
 }
 
-const toUser = (r: UserRow): User => ({ id: r.id, telegramId: Number(r.telegram_id), createdAt: r.created_at });
+export const toUser = (r: UserRow): User => ({
+  id: r.id,
+  telegramId: Number(r.telegram_id),
+  unlimited: r.unlimited === true,
+  createdAt: r.created_at,
+});
 
 export function createUserRepository(db: Db): UserRepository {
   return {

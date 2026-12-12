@@ -89,6 +89,7 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   });
 
   const throttled = async (ctx: BotContext): Promise<boolean> => {
+    if (ctx.appUser.unlimited) return false;
     const retryAfter = throttle.hit(ctx.appUser.id);
     if (retryAfter === null) return false;
     await ctx.reply(TEXT.tooManyRequests(retryAfter));
