@@ -32,6 +32,22 @@ export const envSchema = z.object({
 
   RATE_LIMIT_WINDOW_MS: intFromEnv(60_000),
   RATE_LIMIT_MAX: intFromEnv(30),
+
+  /** Telegram bot (ixtiyoriy): ikkalasi birga beriladi yoki ikkalasi ham bo'lmaydi. */
+  TELEGRAM_BOT_TOKEN: z
+    .string()
+    .regex(/^\d+:[A-Za-z0-9_-]{30,}$/, "TELEGRAM_BOT_TOKEN formati noto'g'ri (BotFather bergan token)")
+    .optional(),
+  /** Telegram talabi: faqat A-Z a-z 0-9 _ -, 1–256 belgi. Yaratish: openssl rand -hex 32 */
+  TELEGRAM_WEBHOOK_SECRET: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{16,256}$/, "TELEGRAM_WEBHOOK_SECRET 16–256 belgi, faqat A-Z a-z 0-9 _ - bo'lishi kerak")
+    .optional(),
+  /** Webhook manzili uchun tashqi URL. Render'da RENDER_EXTERNAL_URL avtomatik beriladi. */
+  PUBLIC_URL: z.url("PUBLIC_URL to'g'ri URL bo'lishi kerak").optional(),
+  RENDER_EXTERNAL_URL: z.url().optional(),
+  /** Bot uchun foydalanuvchi bo'yicha limit (fayl + savol, daqiqasiga). */
+  BOT_RATE_LIMIT_MAX: intFromEnv(20),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -42,6 +58,10 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
       message: "CHUNK_OVERLAP_TOKENS CHUNK_SIZE_TOKENS dan kichik bo'lishi kerak",
       path: ["CHUNK_OVERLAP_TOKENS"],
     })
+    .refine((e) => !!e.TELEGRAM_BOT_TOKEN === !!e.TELEGRAM_WEBHOOK_SECRET, {
+      message: "TELEGRAM_BOT_TOKEN va TELEGRAM_WEBHOOK_SECRET birga berilishi kerak",
+      path: ["TELEGRAM_WEBHOOK_SECRET"],
+    })
     .safeParse(source);
   if (!result.success) {
     const lines = result.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`);
@@ -49,3 +69,10 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   }
   return result.data;
 }
+
+/** Webhook uchun tashqi manzil: PUBLIC_URL, bo'lmasa Render bergan RENDER_EXTERNAL_URL. */
+export function publicBaseUrl(env: Env): string | undefined {
+  return (env.PUBLIC_URL ?? env.RENDER_EXTERNAL_URL)?.replace(/\/+$/, "");
+}
+
+export const TELEGRAM_WEBHOOK_PATH = "/telegram/webhook";

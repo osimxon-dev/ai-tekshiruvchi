@@ -1,3 +1,4 @@
+import { createBot, createThrottle, createWebhookProcessor } from "@hujjat/bot";
 import type { AppDeps } from "./app";
 import type { Env } from "./config/env";
 import { createGeminiChatClient } from "./lib/gemini/chat";
@@ -5,7 +6,9 @@ import { createGeminiEmbeddingClient } from "./lib/gemini/embedding";
 import { createLogger, type Logger } from "./lib/logger";
 import { createRateLimiter } from "./middleware";
 import {
+  createChatHistoryRepository,
   createChunkRepository,
+  createConnectCodeRepository,
   createDocumentRepository,
   createStorageRepository,
   createSupabase,
@@ -13,11 +16,15 @@ import {
 } from "./repositories";
 import {
   createAnswerService,
+  createConnectService,
   createDocumentService,
+  createHistoryService,
   createIndexingService,
   createSearchService,
+  createSelectionService,
   createUserService,
 } from "./services";
+import { createBotServices } from "./telegram/botServices";
 
 /** Haqiqiy bog'liqliklarni (Supabase, Gemini) env asosida yig'adi. */
 export function buildContainer(env: Env, logger: Logger = createLogger(env.LOG_LEVEL)): AppDeps {
@@ -39,24 +46,51 @@ export function buildContainer(env: Env, logger: Logger = createLogger(env.LOG_L
   });
 
   const search = createSearchService({ chunks, embeddings, defaultLimit: env.SEARCH_TOP_K });
+  const maxUploadBytes = env.MAX_UPLOAD_MB * 1024 * 1024;
+  const services = {
+    users: createUserService(users),
+    indexing: createIndexingService({
+      documents,
+      chunks,
+      storage,
+      embeddings,
+      logger,
+      chunkOptions: { chunkSizeTokens: env.CHUNK_SIZE_TOKENS, overlapTokens: env.CHUNK_OVERLAP_TOKENS },
+    }),
+    documents: createDocumentService({ documents, storage, logger }),
+    answers: createAnswerService({ search, chat, logger, minSimilarity: env.MIN_SIMILARITY }),
+  };
+
   return {
     logger,
     internalApiKey: env.INTERNAL_API_KEY,
-    maxUploadBytes: env.MAX_UPLOAD_MB * 1024 * 1024,
+    maxUploadBytes,
     exposeErrorDetails: env.NODE_ENV !== "production",
     rateLimiter: createRateLimiter({ windowMs: env.RATE_LIMIT_WINDOW_MS, max: env.RATE_LIMIT_MAX }),
-    services: {
-      users: createUserService(users),
-      indexing: createIndexingService({
-        documents,
-        chunks,
-        storage,
-        embeddings,
-        logger,
-        chunkOptions: { chunkSizeTokens: env.CHUNK_SIZE_TOKENS, overlapTokens: env.CHUNK_OVERLAP_TOKENS },
-      }),
-      documents: createDocumentService({ documents, storage, logger }),
-      answers: createAnswerService({ search, chat, logger, minSimilarity: env.MIN_SIMILARITY }),
-    },
+    services,
+    telegram: buildTelegram(env, logger, maxUploadBytes, {
+      ...services,
+      selection: createSelectionService({ users, documents }),
+      history: createHistoryService(createChatHistoryRepository(db)),
+      connect: createConnectService({ codes: createConnectCodeRepository(db), hashSecret: env.INTERNAL_API_KEY }),
+    }),
   };
+}
+
+/** Bot faqat token va secret berilganda yoqiladi. */
+function buildTelegram(
+  env: Env,
+  logger: Logger,
+  maxFileBytes: number,
+  deps: Parameters<typeof createBotServices>[0],
+): AppDeps["telegram"] {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET) return undefined;
+  const bot = createBot({
+    token: env.TELEGRAM_BOT_TOKEN,
+    services: createBotServices(deps),
+    logger,
+    maxFileBytes,
+    throttle: createThrottle({ windowMs: 60_000, max: env.BOT_RATE_LIMIT_MAX }),
+  });
+  return { secret: env.TELEGRAM_WEBHOOK_SECRET, processor: createWebhookProcessor(bot, logger) };
 }
