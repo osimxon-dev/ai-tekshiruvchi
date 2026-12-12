@@ -1,0 +1,7 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# esbuild (tsx/tsup/vitest uchun) o'z binary faylini o'rnatishi kerak
+allowBuilds:
+  esbuild: true
