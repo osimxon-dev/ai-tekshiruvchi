@@ -1,6 +1,8 @@
+import type { WebhookProcessor } from "@hujjat/bot";
 import { Hono } from "hono";
+import { TELEGRAM_WEBHOOK_PATH } from "./config/env";
 import { auth, errorHandler, notFoundHandler, rateLimit, requestLogger, type RateLimiter } from "./middleware";
-import { chatRoutes, documentRoutes, healthRoutes } from "./routes";
+import { chatRoutes, documentRoutes, healthRoutes, telegramRoutes } from "./routes";
 import type { AnswerService, DocumentService, IndexingService, UserService } from "./services";
 import type { Logger } from "./lib/logger";
 import type { AppEnv } from "./types";
@@ -17,6 +19,8 @@ export interface AppDeps {
     documents: DocumentService;
     answers: AnswerService;
   };
+  /** Bot sozlangan bo'lsa (TELEGRAM_BOT_TOKEN + TELEGRAM_WEBHOOK_SECRET) — webhook ulanadi. */
+  telegram?: { secret: string; processor: WebhookProcessor };
 }
 
 /** Ilovani yig'adi. Bog'liqliklar tashqaridan beriladi — testlarda soxta (fake) servislar ishlatiladi. */
@@ -27,6 +31,14 @@ export function createApp(deps: AppDeps) {
   app.notFound(notFoundHandler);
 
   app.route("/health", healthRoutes());
+
+  // /api/* dan tashqarida: x-api-key va API rate limit emas, webhook secret bilan himoyalanadi
+  if (deps.telegram) {
+    app.route(
+      TELEGRAM_WEBHOOK_PATH,
+      telegramRoutes({ secret: deps.telegram.secret, processor: deps.telegram.processor, logger: deps.logger }),
+    );
+  }
 
   app.use("/api/*", auth(deps.internalApiKey, deps.services.users), rateLimit(deps.rateLimiter));
   app.route(

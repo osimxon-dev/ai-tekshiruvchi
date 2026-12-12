@@ -8,6 +8,6 @@ export default defineConfig({
   outDir: "dist",
   clean: true,
   sourcemap: true,
-  // shared paketi TS manba sifatida eksport qilinadi — bundle ichiga qo'shamiz
-  noExternal: ["@hujjat/shared"],
+  // workspace paketlari TS manba sifatida eksport qilinadi — bundle ichiga qo'shamiz
+  noExternal: ["@hujjat/shared", "@hujjat/bot"],
 });

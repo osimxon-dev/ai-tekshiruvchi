@@ -1,7 +1,7 @@
 # Arxitektura (1-bosqich)
 
 ```
-Telegram bot (2-bosqich) ─┐
+Telegram bot (apps/bot) ──┐  webhook: POST /telegram/webhook (bitta jarayon ichida)
                           ├─► Hono REST API (apps/backend) ─► Supabase Postgres + pgvector
 Desktop ilova (3-bosqich) ┘                                ├─► Supabase Storage (asl fayllar)
                                                            └─► Gemini API (embedding + javob)
@@ -55,3 +55,20 @@ Supabase va Gemini o'rniga soxta (fake) obyektlar ishlatiladi. API kalitlarsiz t
 - **Storage kaliti `userId/uuid.ext`.** Supabase Storage kirill harfli va bo'shliqli kalitlarni qabul
   qilmaydi. Asl nom `documents.name` da saqlanadi.
 - **REST (SDK emas).** Gemini'ning ikkita endpointi `fetch` bilan chaqiriladi: kam bog'liqlik, oson mock, qayta urinish (429/5xx) nazorat ostida.
+
+## Telegram bot (2-bosqich)
+
+- `apps/bot` faqat `createBot(deps)` va `createWebhookProcessor` ni eksport qiladi va o'zining
+  `BotServices` interfeysiga tayanadi. Backend kodini import qilmaydi.
+- Moslashtirgich `apps/backend/src/telegram/botServices.ts` da: bot servislarni HTTP orqali emas,
+  to'g'ridan-to'g'ri (bitta jarayonda) chaqiradi.
+- **Webhook:** secret tekshiriladi, keyin darhol 200 qaytadi va update fonda qayta ishlanadi. Telegram
+  ~10 soniyadan keyin update'ni qayta yuboradi, Gemini javobi esa undan uzoq bo'lishi mumkin.
+  Takroriy `update_id` xotirada tashlab yuboriladi.
+- **Xatolar:** eng tashqi middleware ushlaydi. grammY'ning `bot.catch` faqat polling'da ishlaydi.
+  Foydalanuvchiga backend `AppError` ning o'zbekcha xabari yoki umumiy xabar beriladi. Logga token yoki URL yozilmaydi
+  (fayl yuklash URL'ida bot tokeni bor).
+- **Limit:** foydalanuvchi bo'yicha daqiqasiga `BOT_RATE_LIMIT_MAX` ta fayl/savol (Gemini pullik).
+- **`/connect`:** `crypto.randomInt` bilan 6 xonali kod. Bazada `HMAC-SHA256(kod, INTERNAL_API_KEY)`
+  saqlanadi, chunki oddiy sha256 ni 10⁶ variant bilan bir zumda tiklash mumkin. Yangi kod oldingi
+  faol kodlarni bekor qiladi. Ishlatish `redeem_connect_code()` orqali atomar bo'ladi (3-bosqich).

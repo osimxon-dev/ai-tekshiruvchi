@@ -54,3 +54,13 @@ Topilmaganda (savol kirillda bo'lsa, xabar ham kirillda):
 | `EMPTY_DOCUMENT` | 422 | Matn ajratib bo'lmadi (masalan, skanerlangan PDF) |
 | `RATE_LIMITED` | 429 | So'rovlar juda ko'p (`retry-after` sarlavhasi bilan) |
 | `UPSTREAM_ERROR` / `UPSTREAM_BUSY` | 502 / 503 | Gemini xatosi yoki limit |
+
+## `POST /telegram/webhook`
+Faqat Telegram uchun (bot yoqilgan bo'lsa). `x-api-key` kerak emas, o'rniga
+`X-Telegram-Bot-Api-Secret-Token: <TELEGRAM_WEBHOOK_SECRET>` tekshiriladi.
+
+| Holat | Javob |
+|---|---|
+| Secret yo'q yoki noto'g'ri | `401 UNAUTHORIZED` |
+| JSON noto'g'ri yoki `update_id` yo'q | `400 VALIDATION_ERROR` |
+| To'g'ri update (yoki takroriy `update_id`) | darhol `200 {"ok":true}`, ish fonda bajariladi |

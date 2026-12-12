@@ -14,7 +14,7 @@ function main() {
   const deps = buildContainer(env);
   const app = createApp(deps);
   const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
-    deps.logger.info("server started", { port: info.port, env: env.NODE_ENV });
+    deps.logger.info("server started", { port: info.port, env: env.NODE_ENV, telegramBot: deps.telegram ? "on" : "off" });
   });
 
   const shutdown = (signal: string) => {

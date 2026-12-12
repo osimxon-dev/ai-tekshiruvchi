@@ -11,12 +11,15 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "sample:pdf": "tsx scripts/make-sample-pdf.ts",
-    "check:gemini": "tsx --env-file-if-exists=.env scripts/check-gemini.ts"
+    "check:gemini": "tsx --env-file-if-exists=.env scripts/check-gemini.ts",
+    "set-webhook": "tsx --env-file-if-exists=.env scripts/set-webhook.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@hujjat/bot": "workspace:*",
     "@hujjat/shared": "workspace:*",
     "@supabase/supabase-js": "^2.120.0",
+    "grammy": "^1.48.0",
     "hono": "^5.0.1",
     "mammoth": "^1.13.1",
     "unpdf": "^3.0.0",
