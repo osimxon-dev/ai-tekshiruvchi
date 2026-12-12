@@ -1,0 +1,153 @@
+import { describe, expect, it, vi } from "vitest";
+import { createApp, type AppDeps } from "./app";
+import { AppError } from "./lib/errors";
+import { silentLogger } from "./lib/logger";
+import { createRateLimiter } from "./middleware";
+import { makeDocument, USER } from "./test/fakes";
+
+const API_KEY = "test-internal-key-123456";
+const headers = { "x-api-key": API_KEY, "x-telegram-id": "42" };
+
+function setup(overrides: Partial<AppDeps["services"]> = {}, rateMax = 100) {
+  const services: AppDeps["services"] = {
+    users: { ensureTelegramUser: vi.fn(async () => USER) },
+    indexing: { indexDocument: vi.fn(async () => makeDocument({ status: "ready", chunkCount: 3 })) },
+    documents: { list: vi.fn(async () => []), remove: vi.fn(async () => undefined) },
+    answers: {
+      ask: vi.fn(async () => ({
+        found: true,
+        answer: "21 kun",
+        sources: [{ documentId: "d", documentName: "qoidalar.pdf", page: 2, chunkIndex: 0, snippet: "…", similarity: 0.8 }],
+      })),
+    },
+    ...overrides,
+  };
+  const app = createApp({
+    logger: silentLogger,
+    internalApiKey: API_KEY,
+    maxUploadBytes: 1024,
+    exposeErrorDetails: false,
+    rateLimiter: createRateLimiter({ windowMs: 60_000, max: rateMax }),
+    services,
+  });
+  return { app, services };
+}
+
+const chat = (app: ReturnType<typeof setup>["app"], body: unknown, h: Record<string, string> = headers) =>
+  app.request("/api/chat", { method: "POST", headers: { ...h, "content-type": "application/json" }, body: JSON.stringify(body) });
+
+describe("GET /health", () => {
+  it("auth talab qilmaydi va ok qaytaradi", async () => {
+    const res = await setup().app.request("/health");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ status: "ok" });
+  });
+});
+
+describe("auth", () => {
+  it("API kalitsiz — 401", async () => {
+    const res = await chat(setup().app, { question: "Savol?" }, {});
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({ error: { code: "UNAUTHORIZED" } });
+  });
+  it("Telegram ID siz — 401", async () => {
+    const res = await chat(setup().app, { question: "Savol?" }, { "x-api-key": API_KEY });
+    expect(res.status).toBe(401);
+  });
+});
+
+describe("POST /api/chat", () => {
+  it("javob va manbalarni qaytaradi", async () => {
+    const { app, services } = setup();
+    const res = await chat(app, { question: "  Ta'til necha kun?  " });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ found: true, sources: [{ page: 2 }] });
+    expect(services.answers.ask).toHaveBeenCalledWith({ userId: USER.id, question: "Ta'til necha kun?" });
+  });
+
+  it("bo'sh savol — 400, o'zbekcha xabar", async () => {
+    const res = await chat(setup().app, { question: "" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: { code: "VALIDATION_ERROR", message: "Savol juda qisqa" } });
+  });
+
+  it("noto'g'ri JSON — 400", async () => {
+    const res = await setup().app.request("/api/chat", { method: "POST", headers, body: "{oops" });
+    expect(res.status).toBe(400);
+  });
+
+  it("noto'g'ri documentIds — 400", async () => {
+    const res = await chat(setup().app, { question: "Savol?", documentIds: ["123"] });
+    expect(res.status).toBe(400);
+  });
+
+  it("servis AppError tashlasa — mos status va xabar", async () => {
+    const { app } = setup({ answers: { ask: vi.fn(async () => Promise.reject(new AppError("UPSTREAM_BUSY", "AI band"))) } });
+    const res = await chat(app, { question: "Savol?" });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: { code: "UPSTREAM_BUSY", message: "AI band" } });
+  });
+
+  it("kutilmagan xato — 500, ichki tafsilot chiqmaydi", async () => {
+    const { app } = setup({ answers: { ask: vi.fn(async () => Promise.reject(new Error("db password=secret"))) } });
+    const res = await chat(app, { question: "Savol?" });
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(await res.json())).not.toContain("secret");
+  });
+
+  it("rate limit — 429 va retry-after", async () => {
+    const { app } = setup({}, 1);
+    await chat(app, { question: "Savol?" });
+    const res = await chat(app, { question: "Savol?" });
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBeTruthy();
+  });
+});
+
+describe("/api/documents", () => {
+  const upload = (app: ReturnType<typeof setup>["app"], form: FormData) =>
+    app.request("/api/documents", { method: "POST", headers, body: form });
+
+  it("fayl yuklaydi — 201 va DTO", async () => {
+    const { app, services } = setup();
+    const form = new FormData();
+    form.append("file", new File(["Salom"], "a.txt", { type: "text/plain" }));
+    const res = await upload(app, form);
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body).toMatchObject({ status: "ready", chunkCount: 3 });
+    expect(body).not.toHaveProperty("storagePath");
+    expect(services.indexing.indexDocument).toHaveBeenCalledWith(USER.id, expect.objectContaining({ name: "a.txt" }));
+  });
+
+  it("'file' maydoni yo'q — 400", async () => {
+    const form = new FormData();
+    form.append("boshqa", "x");
+    expect((await upload(setup().app, form)).status).toBe(400);
+  });
+
+  it("katta fayl — 413", async () => {
+    const form = new FormData();
+    form.append("file", new File(["x".repeat(5000)], "a.txt"));
+    const res = await upload(setup().app, form);
+    expect(res.status).toBe(413);
+    expect(await res.json()).toMatchObject({ error: { code: "FILE_TOO_LARGE" } });
+  });
+
+  it("ro'yxat va o'chirish", async () => {
+    const { app, services } = setup();
+    expect((await app.request("/api/documents", { headers })).status).toBe(200);
+    const id = "22222222-2222-4222-8222-222222222222";
+    expect((await app.request(`/api/documents/${id}`, { method: "DELETE", headers })).status).toBe(204);
+    expect(services.documents.remove).toHaveBeenCalledWith(USER.id, id);
+    expect((await app.request("/api/documents/not-uuid", { method: "DELETE", headers })).status).toBe(400);
+  });
+});
+
+describe("noma'lum manzil", () => {
+  it("404 JSON", async () => {
+    const res = await setup().app.request("/yoq");
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ error: { code: "NOT_FOUND" } });
+  });
+});

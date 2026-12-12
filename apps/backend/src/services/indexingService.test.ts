@@ -1,0 +1,81 @@
+import { describe, expect, it, vi } from "vitest";
+import { AppError } from "../lib/errors";
+import { silentLogger } from "../lib/logger";
+import { DOC_ID, fakeChunkRepo, fakeDocumentRepo, fakeEmbeddings, fakeStorage, USER } from "../test/fakes";
+import { buildStoragePath, createIndexingService, embedChunks, prepareDocument } from "./indexingService";
+
+const chunkOptions = { chunkSizeTokens: 500, overlapTokens: 50 };
+const txt = (name: string, text: string) => ({ name, mimeType: "text/plain", bytes: new TextEncoder().encode(text) });
+
+function setup() {
+  const deps = {
+    documents: fakeDocumentRepo(),
+    chunks: fakeChunkRepo(),
+    storage: fakeStorage(),
+    embeddings: fakeEmbeddings(),
+    logger: silentLogger,
+    chunkOptions,
+  };
+  return { deps, service: createIndexingService(deps) };
+}
+
+describe("buildStoragePath", () => {
+  it("original nom (kirill) ishlatilmaydi — faqat ASCII kalit", () => {
+    expect(buildStoragePath("u1", "pdf", "abc")).toBe("u1/abc.pdf");
+    expect(buildStoragePath("u1", "docx")).toMatch(/^u1\/[0-9a-f-]{36}\.docx$/);
+  });
+});
+
+describe("prepareDocument", () => {
+  it("TXT ni bo'laklarga ajratadi, sahifasiz bo'lsa pageCount = null", async () => {
+    const prepared = await prepareDocument(txt("a.txt", "Salom dunyo."), chunkOptions);
+    expect(prepared).toEqual({ kind: "txt", pageCount: null, chunks: [{ index: 0, page: null, content: "Salom dunyo." }] });
+  });
+
+  it("bo'sh fayl va matnsiz hujjatda EMPTY_DOCUMENT", async () => {
+    await expect(prepareDocument(txt("a.txt", ""), chunkOptions)).rejects.toMatchObject({ code: "EMPTY_DOCUMENT" });
+    await expect(prepareDocument(txt("a.txt", "   \n  "), chunkOptions)).rejects.toMatchObject({ code: "EMPTY_DOCUMENT" });
+  });
+
+  it("qo'llab-quvvatlanmaydigan format", async () => {
+    await expect(prepareDocument(txt("rasm.png", "x"), chunkOptions)).rejects.toBeInstanceOf(AppError);
+  });
+});
+
+describe("embedChunks", () => {
+  it("kirill matnni lotinga keltirib embedding qiladi", async () => {
+    const embeddings = fakeEmbeddings();
+    await embedChunks(embeddings, "Қоидалар.txt", [{ index: 0, page: null, content: "Таътил 21 кун" }]);
+    expect(embeddings.embedDocuments).toHaveBeenCalledWith([{ title: "Qoidalar.txt", text: "Ta'til 21 kun" }]);
+  });
+});
+
+describe("indexingService.indexDocument", () => {
+  it("fayl → storage → hujjat → bo'laklar (asl matn bilan) → ready", async () => {
+    const { deps, service } = setup();
+    const doc = await service.indexDocument(USER.id, txt("Қоидалар.txt", "Таътил 21 кун."));
+
+    expect(deps.storage.upload).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^${USER.id}/.+\\.txt$`)), expect.any(Uint8Array), "text/plain");
+    expect(deps.documents.create).toHaveBeenCalledWith(expect.objectContaining({ userId: USER.id, name: "Қоидалар.txt", pageCount: null }));
+    expect(deps.chunks.insertMany).toHaveBeenCalledWith([
+      { index: 0, page: null, content: "Таътил 21 кун.", documentId: DOC_ID, userId: USER.id, embedding: [0.5, 0.5, 0.5, 0.5] },
+    ]);
+    expect(deps.documents.markReady).toHaveBeenCalledWith(DOC_ID, 1);
+    expect(doc.status).toBe("ready");
+  });
+
+  it("embedding xatosida hujjat 'failed' deb belgilanadi va xato qaytadi", async () => {
+    const { deps, service } = setup();
+    vi.mocked(deps.embeddings.embedDocuments).mockRejectedValueOnce(new AppError("UPSTREAM_BUSY", "band"));
+    await expect(service.indexDocument(USER.id, txt("a.txt", "matn"))).rejects.toMatchObject({ code: "UPSTREAM_BUSY" });
+    expect(deps.documents.markFailed).toHaveBeenCalledWith(DOC_ID, "band");
+    expect(deps.chunks.insertMany).not.toHaveBeenCalled();
+  });
+
+  it("matn ajratib bo'lmasa hech narsa saqlanmaydi", async () => {
+    const { deps, service } = setup();
+    await expect(service.indexDocument(USER.id, txt("a.txt", ""))).rejects.toBeInstanceOf(AppError);
+    expect(deps.storage.upload).not.toHaveBeenCalled();
+    expect(deps.documents.create).not.toHaveBeenCalled();
+  });
+});
