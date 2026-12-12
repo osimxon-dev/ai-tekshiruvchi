@@ -1,0 +1,212 @@
+import type { DocumentDto } from "@hujjat/shared";
+import { Bot, type Context, GrammyError, InlineKeyboard } from "grammy";
+import type { BotConfig } from "grammy";
+
+type BotInfo = NonNullable<BotConfig<BotContext>["botInfo"]>;
+import { errorCode, userMessageFor } from "./errors";
+import { downloadTelegramFile, FileDownloadError, isSupportedFileName, TELEGRAM_DOWNLOAD_LIMIT_BYTES } from "./files";
+import { formatAnswer, formatDocumentLine, TEXT } from "./messages";
+import { createThrottle, type Throttle } from "./throttle";
+import type { BotLogger, BotServices, BotUser } from "./types";
+
+export type BotContext = Context & { appUser: BotUser };
+
+export interface CreateBotOptions {
+  token: string;
+  services: BotServices;
+  logger: BotLogger;
+  /** Backend MAX_UPLOAD_MB; Telegram 20 MB chegarasi bilan solishtirilib kichigi olinadi. */
+  maxFileBytes: number;
+  throttle?: Throttle;
+  /** Testlarda getMe chaqiruvisiz ishlash uchun. */
+  botInfo?: BotInfo;
+  fetchImpl?: typeof fetch;
+}
+
+const HTML = { parse_mode: "HTML" as const };
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const MAX_DOCS_IN_LIST = 30;
+const MB = 1024 * 1024;
+
+/** Bir xil matn/tugmani qayta tahrirlash (masalan, ikki marta bosish) Telegram'da 400 beradi — bu xato emas. */
+export function isNotModifiedError(err: unknown): boolean {
+  return err instanceof GrammyError && /message is not modified/i.test(err.description);
+}
+
+async function safeEdit(edit: () => Promise<unknown>): Promise<void> {
+  try {
+    await edit();
+  } catch (err) {
+    if (!isNotModifiedError(err)) throw err;
+  }
+}
+
+export function buildDocsKeyboard(docs: DocumentDto[], selectedId: string | null): InlineKeyboard {
+  return InlineKeyboard.from(
+    docs
+      .slice(0, MAX_DOCS_IN_LIST)
+      .map((doc) => [
+        InlineKeyboard.text(formatDocumentLine(doc, doc.id === selectedId), `sel:${doc.id}`),
+        InlineKeyboard.text("🗑", `del:${doc.id}`),
+      ]),
+  );
+}
+
+export function createBot(opts: CreateBotOptions): Bot<BotContext> {
+  const { services, logger } = opts;
+  const bot = new Bot<BotContext>(opts.token, opts.botInfo ? { botInfo: opts.botInfo } : undefined);
+  const throttle = opts.throttle ?? createThrottle({ windowMs: 60_000, max: 20 });
+  const fileLimit = Math.min(opts.maxFileBytes, TELEGRAM_DOWNLOAD_LIMIT_BYTES);
+
+  /**
+   * Eng tashqi qatlam: har qanday xato logga (token/URL siz) va foydalanuvchiga o'zbekcha xabar.
+   * bot.catch() faqat polling rejimida ishlaydi — webhook (handleUpdate) uchun shu middleware kerak.
+   */
+  bot.use(async (ctx, next) => {
+    try {
+      await next();
+    } catch (error) {
+      logger.error("bot: unhandled error", {
+        updateId: ctx.update.update_id,
+        code: errorCode(error),
+        name: error instanceof Error ? error.name : typeof error,
+      });
+      try {
+        if (ctx.callbackQuery) await ctx.answerCallbackQuery({ text: userMessageFor(error), show_alert: true });
+        else if (ctx.chat) await ctx.reply(userMessageFor(error));
+      } catch {
+        // javob yuborib bo'lmasa ham jarayon to'xtamasin
+      }
+    }
+  });
+
+  /** Faqat shaxsiy chatlar; har update'da foydalanuvchi users jadvaliga yoziladi. */
+  bot.use(async (ctx, next) => {
+    if (!ctx.from || ctx.from.is_bot) return;
+    if (ctx.chat && ctx.chat.type !== "private") return;
+    ctx.appUser = await services.ensureUser(ctx.from.id);
+    await next();
+  });
+
+  const throttled = async (ctx: BotContext): Promise<boolean> => {
+    const retryAfter = throttle.hit(ctx.appUser.id);
+    if (retryAfter === null) return false;
+    await ctx.reply(TEXT.tooManyRequests(retryAfter));
+    return true;
+  };
+
+  async function sendDocList(ctx: BotContext, edit = false): Promise<void> {
+    const [docs, selected] = await Promise.all([
+      services.listDocuments(ctx.appUser.id),
+      services.getSelectedDocument(ctx.appUser.id),
+    ]);
+    if (docs.length === 0) {
+      await (edit ? safeEdit(() => ctx.editMessageText(TEXT.noDocuments)) : ctx.reply(TEXT.noDocuments));
+      return;
+    }
+    const keyboard = buildDocsKeyboard(docs, selected?.id ?? null);
+    await (edit
+      ? safeEdit(() => ctx.editMessageText(TEXT.docsHeader, { ...HTML, reply_markup: keyboard }))
+      : ctx.reply(TEXT.docsHeader, { ...HTML, reply_markup: keyboard }));
+  }
+
+  bot.command(["start", "help"], (ctx) => ctx.reply(TEXT.start, HTML));
+
+  bot.command("docs", (ctx) => sendDocList(ctx));
+
+  bot.command("clear", async (ctx) => {
+    await services.clearHistory(ctx.appUser.id);
+    await services.selectDocument(ctx.appUser.id, null);
+    await ctx.reply(TEXT.cleared);
+  });
+
+  bot.command("connect", async (ctx) => {
+    const { code } = await services.createConnectCode(ctx.appUser.id);
+    await ctx.reply(TEXT.connectCode(code), HTML);
+  });
+
+  bot.on("message:document", async (ctx) => {
+    const doc = ctx.message.document;
+    const name = doc.file_name ?? "hujjat";
+    if (!isSupportedFileName(name)) return void (await ctx.reply(TEXT.unsupportedFile));
+    if ((doc.file_size ?? 0) > fileLimit) return void (await ctx.reply(TEXT.fileTooLarge(Math.floor(fileLimit / MB))));
+    if (await throttled(ctx)) return;
+
+    const status = await ctx.reply(TEXT.indexing(name), HTML);
+    const edit = (text: string) => safeEdit(() => ctx.api.editMessageText(ctx.chat.id, status.message_id, text, HTML));
+    try {
+      const file = await ctx.api.getFile(doc.file_id);
+      if (!file.file_path) throw new FileDownloadError();
+      const bytes = await downloadTelegramFile(opts.token, file.file_path, opts.fetchImpl);
+      const indexed = await services.indexDocument(ctx.appUser.id, { name, mimeType: doc.mime_type ?? "", bytes });
+      await services.selectDocument(ctx.appUser.id, indexed.id);
+      await edit(TEXT.indexed(indexed));
+    } catch (err) {
+      logger.warn("bot: indexing failed", { code: errorCode(err) });
+      await edit(TEXT.indexFailed(userMessageFor(err)));
+    }
+  });
+
+  bot.callbackQuery(new RegExp(`^sel:(${UUID})$`), async (ctx) => {
+    try {
+      await services.selectDocument(ctx.appUser.id, ctx.match[1]!);
+    } catch (err) {
+      return void (await ctx.answerCallbackQuery({ text: userMessageFor(err), show_alert: true }));
+    }
+    await ctx.answerCallbackQuery({ text: "✅ Tanlandi" });
+    await sendDocList(ctx, true);
+  });
+
+  bot.callbackQuery(new RegExp(`^del:(${UUID})$`), async (ctx) => {
+    const id = ctx.match[1]!;
+    const doc = (await services.listDocuments(ctx.appUser.id)).find((d) => d.id === id);
+    if (!doc) return void (await ctx.answerCallbackQuery({ text: TEXT.documentGone, show_alert: true }));
+    await ctx.answerCallbackQuery();
+    await safeEdit(() =>
+      ctx.editMessageText(TEXT.confirmDelete(doc.name), {
+        ...HTML,
+        reply_markup: new InlineKeyboard().text("🗑 Ha, o'chir", `delok:${id}`).text("Bekor qilish", "cancel"),
+      }),
+    );
+  });
+
+  bot.callbackQuery(new RegExp(`^delok:(${UUID})$`), async (ctx) => {
+    try {
+      await services.deleteDocument(ctx.appUser.id, ctx.match[1]!);
+    } catch (err) {
+      return void (await ctx.answerCallbackQuery({ text: userMessageFor(err), show_alert: true }));
+    }
+    await ctx.answerCallbackQuery({ text: TEXT.deleted });
+    await sendDocList(ctx, true);
+  });
+
+  bot.callbackQuery("cancel", async (ctx) => {
+    await ctx.answerCallbackQuery({ text: TEXT.cancelled });
+    await sendDocList(ctx, true);
+  });
+
+  bot.on("message:text", async (ctx) => {
+    const question = ctx.message.text.trim();
+    if (question.startsWith("/")) return void (await ctx.reply(TEXT.unknownCommand));
+    if (question.length < 2 || question.length > 2000) {
+      return void (await ctx.reply("Savol 2 dan 2000 belgigacha bo'lishi kerak."));
+    }
+    if (await throttled(ctx)) return;
+
+    const selected = await services.getSelectedDocument(ctx.appUser.id);
+    if (!selected) {
+      const docs = await services.listDocuments(ctx.appUser.id);
+      return void (await ctx.reply(docs.length > 0 ? TEXT.selectFirst : TEXT.noDocuments));
+    }
+    await ctx.replyWithChatAction("typing");
+    const response = await services.ask(ctx.appUser.id, question, [selected.id]);
+    await ctx.reply(formatAnswer(response), HTML);
+    await services.recordExchange(ctx.appUser.id, question, response).catch((err: unknown) => {
+      logger.warn("bot: history save failed", { code: errorCode(err) });
+    });
+  });
+
+  bot.on("message", (ctx) => ctx.reply("Menga PDF, DOCX yoki TXT fayl yoki savol matnini yuboring. Yordam: /help"));
+
+  return bot;
+}

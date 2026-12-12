@@ -1,0 +1,284 @@
+import { describe, expect, it, vi } from "vitest";
+import { TEXT } from "./messages";
+import { createThrottle } from "./throttle";
+import { CHAT_ID, DOC_ID, makeDoc, setupBot, TOKEN, USER_ID } from "./test/harness";
+
+const found = {
+  found: true,
+  answer: "Yiliga 21 kun ta'til beriladi.",
+  sources: [
+    { documentId: DOC_ID, documentName: "mehnat-qoidalari.pdf", page: 2, chunkIndex: 1, snippet: "…", similarity: 0.8 },
+    { documentId: DOC_ID, documentName: "mehnat-qoidalari.pdf", page: 2, chunkIndex: 2, snippet: "…", similarity: 0.7 },
+  ],
+};
+
+describe("/start va umumiy", () => {
+  it("/start: foydalanuvchini Telegram ID bilan yozadi va qo'llanma yuboradi", async () => {
+    const t = setupBot();
+    await t.sendText("/start");
+    expect(t.services.ensureUser).toHaveBeenCalledWith(CHAT_ID);
+    expect(t.sent()[0]!.payload).toMatchObject({ chat_id: CHAT_ID, text: TEXT.start, parse_mode: "HTML" });
+  });
+
+  it("guruh chatlarida ishlamaydi", async () => {
+    const t = setupBot();
+    await t.sendText("/start", { id: -100, type: "group", title: "G" });
+    expect(t.calls).toHaveLength(0);
+    expect(t.services.ensureUser).not.toHaveBeenCalled();
+  });
+
+  it("noma'lum buyruq — yordam xabari", async () => {
+    const t = setupBot();
+    await t.sendText("/nimadir");
+    expect(t.lastText()).toBe(TEXT.unknownCommand);
+  });
+});
+
+describe("savol-javob", () => {
+  it("tanlangan hujjat bo'yicha javob va manbani (takrorsiz) yuboradi, tarixga yozadi", async () => {
+    const t = setupBot();
+    t.services.getSelectedDocument.mockResolvedValue(makeDoc());
+    t.services.ask.mockResolvedValue(found);
+    await t.sendText("Ta'til necha kun?");
+
+    expect(t.services.ask).toHaveBeenCalledWith(USER_ID, "Ta'til necha kun?", [DOC_ID]);
+    expect(t.sent("sendChatAction")[0]!.payload).toMatchObject({ action: "typing" });
+    const text = t.lastText();
+    expect(text).toContain("Yiliga 21 kun");
+    expect(text).toContain("«mehnat-qoidalari.pdf», 2-sahifa");
+    expect(text.match(/2-sahifa/g)).toHaveLength(1);
+    expect(t.services.recordExchange).toHaveBeenCalledWith(USER_ID, "Ta'til necha kun?", found);
+  });
+
+  it("'topilmadi' javobida manba ko'rsatilmaydi", async () => {
+    const t = setupBot();
+    t.services.getSelectedDocument.mockResolvedValue(makeDoc());
+    await t.sendText("Direktor kim?");
+    expect(t.lastText()).toBe("Bu savolga javob hujjatda topilmadi.");
+  });
+
+  it("javobdagi HTML belgilar ekranlanadi", async () => {
+    const t = setupBot();
+    t.services.getSelectedDocument.mockResolvedValue(makeDoc({ name: "<b>x</b>.pdf" }));
+    t.services.ask.mockResolvedValue({ ...found, answer: "<script>alert(1)</script> & boshqa" });
+    await t.sendText("Savol?");
+    expect(t.lastText()).toContain("&lt;script&gt;alert(1)&lt;/script&gt; &amp; boshqa");
+  });
+
+  it("hujjat yo'q bo'lsa — fayl yuborishni so'raydi", async () => {
+    const t = setupBot();
+    await t.sendText("Savol?");
+    expect(t.lastText()).toBe(TEXT.noDocuments);
+    expect(t.services.ask).not.toHaveBeenCalled();
+  });
+
+  it("hujjat bor, lekin tanlanmagan — /docs ni taklif qiladi", async () => {
+    const t = setupBot();
+    t.services.listDocuments.mockResolvedValue([makeDoc()]);
+    await t.sendText("Savol?");
+    expect(t.lastText()).toBe(TEXT.selectFirst);
+  });
+
+  it("backend AppError xabari foydalanuvchiga o'zbekcha ko'rsatiladi", async () => {
+    const t = setupBot();
+    t.services.getSelectedDocument.mockResolvedValue(makeDoc());
+    t.services.ask.mockRejectedValue(Object.assign(new Error("AI xizmati hozir band."), { code: "UPSTREAM_BUSY" }));
+    await t.sendText("Savol?");
+    expect(t.lastText()).toBe("AI xizmati hozir band.");
+  });
+
+  it("kutilmagan xatoning ichki tafsiloti chiqmaydi", async () => {
+    const t = setupBot();
+    t.services.getSelectedDocument.mockRejectedValue(new Error("connection string postgres://secret"));
+    await t.sendText("Savol?");
+    expect(t.lastText()).toBe(TEXT.genericError);
+    expect(JSON.stringify(t.logger.error.mock.calls)).not.toContain("secret");
+  });
+
+  it("juda tez-tez yozilsa — limit xabari, Gemini chaqirilmaydi", async () => {
+    const t = setupBot({ throttle: createThrottle({ windowMs: 60_000, max: 1 }) });
+    t.services.getSelectedDocument.mockResolvedValue(makeDoc());
+    await t.sendText("Birinchi savol?");
+    await t.sendText("Ikkinchi savol?");
+    expect(t.services.ask).toHaveBeenCalledTimes(1);
+    expect(t.lastText()).toMatch(/Juda tez-tez/);
+  });
+
+  it("juda uzun savol rad etiladi", async () => {
+    const t = setupBot();
+    await t.sendText("a".repeat(2001));
+    expect(t.lastText()).toMatch(/2000/);
+  });
+});
+
+describe("fayl yuborish", () => {
+  it("PDF: yuklab oladi, indekslaydi, tanlaydi va holat xabarini yangilaydi", async () => {
+    const t = setupBot();
+    await t.sendDocument({ file_name: "mehnat-qoidalari.pdf", mime_type: "application/pdf", file_size: 1000 });
+
+    expect(t.sent()[0]!.payload.text).toContain("indekslayapman");
+    expect(t.sent("getFile")[0]!.payload).toMatchObject({ file_id: "F1" });
+    expect(t.fetchImpl).toHaveBeenCalledWith(`https://api.telegram.org/file/bot${TOKEN}/documents/file_1.pdf`, expect.anything());
+    expect(t.services.indexDocument).toHaveBeenCalledWith(USER_ID, {
+      name: "mehnat-qoidalari.pdf",
+      mimeType: "application/pdf",
+      bytes: new Uint8Array([37, 80, 68, 70]),
+    });
+    expect(t.services.selectDocument).toHaveBeenCalledWith(USER_ID, DOC_ID);
+    const edit = t.sent("editMessageText")[0]!.payload;
+    expect(edit).toMatchObject({ chat_id: CHAT_ID, message_id: 100 });
+    expect(edit.text).toContain("tayyor: 3 sahifa");
+  });
+
+  it("qo'llab-quvvatlanmaydigan format — indekslanmaydi", async () => {
+    const t = setupBot();
+    await t.sendDocument({ file_name: "rasm.png", file_size: 10 });
+    expect(t.lastText()).toBe(TEXT.unsupportedFile);
+    expect(t.services.indexDocument).not.toHaveBeenCalled();
+  });
+
+  it("20 MB dan katta fayl — yuklab olinmaydi", async () => {
+    const t = setupBot();
+    await t.sendDocument({ file_name: "katta.pdf", file_size: 25 * 1024 * 1024 });
+    expect(t.lastText()).toBe(TEXT.fileTooLarge(20));
+    expect(t.sent("getFile")).toHaveLength(0);
+  });
+
+  it("indekslash xatosi holat xabarida o'zbekcha ko'rsatiladi", async () => {
+    const t = setupBot();
+    t.services.indexDocument.mockRejectedValue(
+      Object.assign(new Error("Hujjatdan matn ajratib bo'lmadi."), { code: "EMPTY_DOCUMENT" }),
+    );
+    await t.sendDocument({ file_name: "skan.pdf", file_size: 1000 });
+    expect(t.sent("editMessageText")[0]!.payload.text).toBe("❌ Hujjatni indekslab bo'lmadi: Hujjatdan matn ajratib bo'lmadi.");
+    expect(t.services.selectDocument).not.toHaveBeenCalled();
+  });
+
+  it("yuklab olish xatosida token xabarda ham, logda ham chiqmaydi", async () => {
+    const t = setupBot();
+    t.fetchImpl.mockRejectedValue(new Error(`fetch failed https://api.telegram.org/file/bot${TOKEN}/x`));
+    await t.sendDocument({ file_name: "a.pdf", file_size: 1000 });
+    const everything = JSON.stringify([t.calls, t.logger.warn.mock.calls, t.logger.error.mock.calls]);
+    expect(everything).not.toContain(TOKEN);
+    expect(t.sent("editMessageText")[0]!.payload.text).toContain("yuklab olib bo'lmadi");
+  });
+});
+
+describe("/docs", () => {
+  const docs = [makeDoc(), makeDoc({ id: "33333333-3333-4333-8333-333333333333", name: "eslatma.txt", pageCount: null })];
+
+  it("ro'yxatni tanlash va o'chirish tugmalari bilan ko'rsatadi", async () => {
+    const t = setupBot();
+    t.services.listDocuments.mockResolvedValue(docs);
+    t.services.getSelectedDocument.mockResolvedValue(docs[0]!);
+    await t.sendText("/docs");
+    const keyboard = (t.sent()[0]!.payload.reply_markup as { inline_keyboard: { text: string; callback_data: string }[][] })
+      .inline_keyboard;
+    expect(keyboard).toHaveLength(2);
+    expect(keyboard[0]![0]).toEqual({ text: "✅ mehnat-qoidalari.pdf", callback_data: `sel:${DOC_ID}` });
+    expect(keyboard[0]![1]).toEqual({ text: "🗑", callback_data: `del:${DOC_ID}` });
+    expect(keyboard[1]![0]!.text).toBe("eslatma.txt");
+    for (const row of keyboard) for (const b of row) expect(Buffer.byteLength(b.callback_data)).toBeLessThanOrEqual(64);
+  });
+
+  it("hujjat yo'q bo'lsa — tushuntiradi", async () => {
+    const t = setupBot();
+    await t.sendText("/docs");
+    expect(t.lastText()).toBe(TEXT.noDocuments);
+  });
+
+  it("tanlash tugmasi hujjatni tanlaydi va ro'yxatni yangilaydi", async () => {
+    const t = setupBot();
+    t.services.listDocuments.mockResolvedValue(docs);
+    await t.sendCallback(`sel:${DOC_ID}`);
+    expect(t.services.selectDocument).toHaveBeenCalledWith(USER_ID, DOC_ID);
+    expect(t.sent("answerCallbackQuery")[0]!.payload).toMatchObject({ text: "✅ Tanlandi" });
+    expect(t.sent("editMessageText")).toHaveLength(1);
+  });
+
+  it("allaqachon tanlangan hujjatni qayta bosish xato bermaydi (message is not modified)", async () => {
+    const t = setupBot({}, (method) =>
+      method === "editMessageText"
+        ? { ok: false, error_code: 400, description: "Bad Request: message is not modified: specified new message content is exactly the same" }
+        : undefined,
+    );
+    t.services.listDocuments.mockResolvedValue(docs);
+    await t.sendCallback(`sel:${DOC_ID}`);
+    expect(t.sent("answerCallbackQuery")).toHaveLength(1);
+    expect(t.sent("answerCallbackQuery")[0]!.payload).toMatchObject({ text: "✅ Tanlandi" });
+    expect(t.logger.error).not.toHaveBeenCalled();
+  });
+
+  it("boshqa tahrirlash xatosi baribir ushlanadi va logga yoziladi", async () => {
+    const t = setupBot({}, (method) =>
+      method === "editMessageText" ? { ok: false, error_code: 400, description: "Bad Request: message to edit not found" } : undefined,
+    );
+    t.services.listDocuments.mockResolvedValue(docs);
+    await t.sendCallback(`sel:${DOC_ID}`);
+    expect(t.logger.error).toHaveBeenCalledWith("bot: unhandled error", expect.objectContaining({ name: "GrammyError" }));
+  });
+
+  it("tanlash xatosi alert sifatida ko'rsatiladi", async () => {
+    const t = setupBot();
+    t.services.selectDocument.mockRejectedValue(Object.assign(new Error("Hujjat topilmadi."), { code: "NOT_FOUND" }));
+    await t.sendCallback(`sel:${DOC_ID}`);
+    expect(t.sent("answerCallbackQuery")[0]!.payload).toMatchObject({ text: "Hujjat topilmadi.", show_alert: true });
+  });
+
+  it("o'chirish avval tasdiq so'raydi, keyin o'chiradi", async () => {
+    const t = setupBot();
+    t.services.listDocuments.mockResolvedValue(docs);
+    await t.sendCallback(`del:${DOC_ID}`);
+    expect(t.services.deleteDocument).not.toHaveBeenCalled();
+    expect(t.lastText()).toContain("o'chiraymi");
+
+    await t.sendCallback(`delok:${DOC_ID}`);
+    expect(t.services.deleteDocument).toHaveBeenCalledWith(USER_ID, DOC_ID);
+  });
+
+  it("noto'g'ri callback_data e'tiborsiz qoldiriladi (UUID emas)", async () => {
+    const t = setupBot();
+    await t.sendCallback("sel:../../etc");
+    expect(t.services.selectDocument).not.toHaveBeenCalled();
+  });
+});
+
+describe("/clear va /connect", () => {
+  it("/clear tarixni o'chiradi va tanlovni bekor qiladi", async () => {
+    const t = setupBot();
+    await t.sendText("/clear");
+    expect(t.services.clearHistory).toHaveBeenCalledWith(USER_ID);
+    expect(t.services.selectDocument).toHaveBeenCalledWith(USER_ID, null);
+    expect(t.lastText()).toBe(TEXT.cleared);
+  });
+
+  it("/connect 6 xonali kodni yuboradi", async () => {
+    const t = setupBot();
+    await t.sendText("/connect");
+    expect(t.services.createConnectCode).toHaveBeenCalledWith(USER_ID);
+    expect(t.lastText()).toContain("<code>042137</code>");
+    expect(t.lastText()).toContain("10 daqiqa");
+  });
+
+  it("/connect xatosida tushunarli xabar", async () => {
+    const t = setupBot();
+    t.services.createConnectCode.mockRejectedValue(Object.assign(new Error("Kod yaratib bo'lmadi."), { code: "INTERNAL_ERROR" }));
+    await t.sendText("/connect");
+    expect(t.lastText()).toBe("Kod yaratib bo'lmadi.");
+  });
+});
+
+describe("boshqa xabarlar", () => {
+  it("rasm/stiker kabi xabarlarga yo'l-yo'riq beradi", async () => {
+    const t = setupBot();
+    await t.bot.handleUpdate({
+      update_id: 999,
+      message: { message_id: 1, date: 0, chat: { id: CHAT_ID, type: "private", first_name: "A" }, from: { id: CHAT_ID, is_bot: false, first_name: "A" }, sticker: { file_id: "s" } },
+    } as never);
+    expect(t.lastText()).toMatch(/PDF, DOCX yoki TXT/);
+  });
+
+  it("logger chaqiruvlari xavfsiz", () => {
+    expect(vi.isMockFunction(setupBot().logger.error)).toBe(true);
+  });
+});

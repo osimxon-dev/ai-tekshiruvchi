@@ -1,0 +1,56 @@
+import { describe, expect, it, vi } from "vitest";
+import { createUpdateDeduper } from "./dedupe";
+import { createWebhookProcessor, isTelegramUpdate } from "./webhook";
+
+function fakeBot() {
+  return { init: vi.fn(async () => undefined), handleUpdate: vi.fn(async () => undefined) };
+}
+const logger = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() });
+
+describe("isTelegramUpdate", () => {
+  it("update_id butun son bo'lishi kerak", () => {
+    expect(isTelegramUpdate({ update_id: 5 })).toBe(true);
+    expect(isTelegramUpdate({ update_id: "5" })).toBe(false);
+    expect(isTelegramUpdate(null)).toBe(false);
+    expect(isTelegramUpdate([])).toBe(false);
+  });
+});
+
+describe("createWebhookProcessor", () => {
+  it("update'ni bir marta qayta ishlaydi; takroriysini tashlaydi", async () => {
+    const bot = fakeBot();
+    const p = createWebhookProcessor(bot as never, logger());
+    await p.submit({ update_id: 1 } as never);
+    expect(p.submit({ update_id: 1 } as never)).toBeNull();
+    await p.submit({ update_id: 2 } as never);
+    expect(bot.handleUpdate).toHaveBeenCalledTimes(2);
+    expect(bot.init).toHaveBeenCalledTimes(1); // getMe faqat bir marta
+  });
+
+  it("xato fon jarayonini yiqitmaydi va logga (tafsilotsiz) yoziladi", async () => {
+    const bot = fakeBot();
+    bot.handleUpdate.mockRejectedValue(new Error("token 123:ABC ichida"));
+    const log = logger();
+    await expect(createWebhookProcessor(bot as never, log).submit({ update_id: 3 } as never)).resolves.toBeUndefined();
+    expect(log.error).toHaveBeenCalledWith("bot: update processing failed", { updateId: 3, name: "Error" });
+  });
+
+  it("init muvaffaqiyatsiz bo'lsa keyingi update'da qayta urinadi", async () => {
+    const bot = fakeBot();
+    bot.init.mockRejectedValueOnce(new Error("network"));
+    const p = createWebhookProcessor(bot as never, logger());
+    await p.submit({ update_id: 1 } as never);
+    await p.submit({ update_id: 2 } as never);
+    expect(bot.init).toHaveBeenCalledTimes(2);
+    expect(bot.handleUpdate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("createUpdateDeduper", () => {
+  it("sig'im to'lganda eng eskisini unutadi", () => {
+    const d = createUpdateDeduper(2);
+    expect([d.firstSeen(1), d.firstSeen(2), d.firstSeen(1)]).toEqual([true, true, false]);
+    d.firstSeen(3);
+    expect(d.firstSeen(1)).toBe(true);
+  });
+});
