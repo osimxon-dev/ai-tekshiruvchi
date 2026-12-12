@@ -23,7 +23,10 @@ export interface BotServiceDeps {
 /** Bot interfeysini backend servislariga ulaydi (bitta jarayon, HTTP siz). */
 export function createBotServices(d: BotServiceDeps): BotServices {
   return {
-    ensureUser: async (telegramId) => ({ id: (await d.users.ensureTelegramUser(telegramId)).id }),
+    ensureUser: async (telegramId) => {
+      const { id, unlimited } = await d.users.ensureTelegramUser(telegramId);
+      return { id, unlimited };
+    },
     indexDocument: async (userId, file) => toDocumentDto(await d.indexing.indexDocument(userId, file)),
     listDocuments: (userId) => d.documents.list(userId),
     deleteDocument: (userId, id) => d.documents.remove(userId, id),

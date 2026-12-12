@@ -104,6 +104,18 @@ describe("savol-javob", () => {
     expect(t.lastText()).toMatch(/Juda tez-tez/);
   });
 
+  it("unlimited foydalanuvchi limitdan o'tadi, hit() chaqirilmaydi", async () => {
+    const throttle = { hit: vi.fn(() => 30) }; // oddiy foydalanuvchi uchun har doim bloklaydi
+    const t = setupBot({ throttle });
+    t.services.ensureUser.mockResolvedValue({ id: USER_ID, unlimited: true });
+    t.services.getSelectedDocument.mockResolvedValue(makeDoc());
+    await t.sendText("Birinchi savol?");
+    await t.sendDocument({ file_name: "a.pdf", file_size: 10 });
+    expect(throttle.hit).not.toHaveBeenCalled();
+    expect(t.services.ask).toHaveBeenCalledTimes(1);
+    expect(t.services.indexDocument).toHaveBeenCalledTimes(1);
+  });
+
   it("juda uzun savol rad etiladi", async () => {
     const t = setupBot();
     await t.sendText("a".repeat(2001));

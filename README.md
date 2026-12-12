@@ -41,7 +41,8 @@ Ikki usuldan biri:
 
 - **SQL Editor:** Supabase Dashboard → SQL Editor oynasida `supabase/migrations/` ichidagi fayllarni
   nomi bo'yicha tartib bilan ishga tushiring: avval `20261212000000_init.sql`, keyin
-  `20261212100000_phase2_bot.sql` (bot: tanlangan hujjat, suhbat tarixi, ulanish kodlari).
+  `20261212100000_phase2_bot.sql` (bot: tanlangan hujjat, suhbat tarixi, ulanish kodlari), so'ng
+  `20261212200000_unlimited_users.sql` (rate limitdan ozod foydalanuvchilar).
 - **Supabase CLI:**
   ```bash
   npx supabase init      # supabase/config.toml yo'q bo'lsa
@@ -136,6 +137,14 @@ Bot faqat `TELEGRAM_BOT_TOKEN` va `TELEGRAM_WEBHOOK_SECRET` ikkalasi berilganda 
    ```bash
    pnpm --filter @hujjat/backend set-webhook -- --info
    ```
+
+## Rate limitdan ozod qilish
+
+Kerakli foydalanuvchiga Supabase SQL Editor'da bayroq qo'ying. Unga API limiti ham, bot limiti ham qo'llanmaydi:
+
+```sql
+update public.users set unlimited = true where telegram_id = 123456789;
+```
 
 ## Testlar
 ```bash

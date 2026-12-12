@@ -23,7 +23,7 @@ export function makeDoc(overrides: Partial<DocumentDto> = {}): DocumentDto {
 
 export function fakeServices(): { [K in keyof BotServices]: ReturnType<typeof vi.fn> & BotServices[K] } {
   return {
-    ensureUser: vi.fn(async () => ({ id: USER_ID })),
+    ensureUser: vi.fn(async () => ({ id: USER_ID, unlimited: false })),
     indexDocument: vi.fn(async () => makeDoc()),
     listDocuments: vi.fn(async () => [] as DocumentDto[]),
     deleteDocument: vi.fn(async () => undefined),

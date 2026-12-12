@@ -36,7 +36,9 @@ export function createRateLimiter({ windowMs, max, now = Date.now }: RateLimitOp
 /** auth dan keyin ishlatiladi: limit foydalanuvchi bo'yicha. */
 export function rateLimit(limiter: RateLimiter): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    const key = c.get("user")?.id ?? c.req.header("x-forwarded-for") ?? "anonymous";
+    const user = c.get("user");
+    if (user?.unlimited) return next();
+    const key = user?.id ?? c.req.header("x-forwarded-for") ?? "anonymous";
     const retryAfter = limiter.hit(key);
     if (retryAfter !== null) {
       c.header("retry-after", String(retryAfter));

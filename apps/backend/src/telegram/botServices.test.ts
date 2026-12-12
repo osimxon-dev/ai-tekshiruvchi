@@ -16,7 +16,7 @@ function deps(): BotServiceDeps {
 
 describe("createBotServices", () => {
   it("foydalanuvchining faqat ichki ID sini beradi", async () => {
-    expect(await createBotServices(deps()).ensureUser(42)).toEqual({ id: USER.id });
+    expect(await createBotServices(deps()).ensureUser(42)).toEqual({ id: USER.id, unlimited: false });
   });
 
   it("indekslash natijasini storage yo'lisiz DTO ga aylantiradi", async () => {
