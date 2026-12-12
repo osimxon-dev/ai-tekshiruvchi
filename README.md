@@ -9,13 +9,13 @@ Hujjatda javob bo'lmasa, yordamchi "topilmadi" deydi va o'zidan to'qimaydi.
 | Bosqich | Holat |
 |---|---|
 | 1. Backend: yuklash, indekslash, `/api/chat`, `/health` | ✅ shu repoda |
-| 2. Telegram bot (grammY, webhook) | ⏳ |
+| 2. Telegram bot (grammY, webhook) | ✅ shu repoda |
 | 3. Desktop ilova (Tauri + React + Tailwind) | ⏳ |
 | 4. Eval (20 test savol), deploy (Render) | ⏳ |
 
 ```
 apps/backend      Hono REST API (routes → services → repositories, lib, middleware, config)
-apps/bot          2-bosqich
+apps/bot          Telegram bot (grammY) — backend bilan bitta serverda
 apps/desktop      3-bosqich
 packages/shared   API turlari va konstantalar (bot va desktop bilan umumiy)
 supabase/         SQL migratsiyalar
@@ -39,8 +39,9 @@ pnpm install
 ### 2. Bazani tayyorlash (Supabase)
 Ikki usuldan biri:
 
-- **SQL Editor:** Supabase Dashboard → SQL Editor oynasiga
-  `supabase/migrations/20261212000000_init.sql` faylini to'liq joylab, **Run** bosing.
+- **SQL Editor:** Supabase Dashboard → SQL Editor oynasida `supabase/migrations/` ichidagi fayllarni
+  nomi bo'yicha tartib bilan ishga tushiring: avval `20261212000000_init.sql`, keyin
+  `20261212100000_phase2_bot.sql` (bot: tanlangan hujjat, suhbat tarixi, ulanish kodlari).
 - **Supabase CLI:**
   ```bash
   npx supabase init      # supabase/config.toml yo'q bo'lsa
@@ -106,6 +107,36 @@ Hammasini (lotin, kirill va "topilmadi" holatlari) bitta skript bilan tekshirish
 INTERNAL_API_KEY=$KEY ./scripts/smoke.sh
 ```
 
+## Telegram bot
+
+Bot backend bilan **bitta serverda** ishlaydi: Telegram update'larni `POST /telegram/webhook` ga yuboradi.
+So'rov `X-Telegram-Bot-Api-Secret-Token` sarlavhasi bilan tekshiriladi, update fonda qayta ishlanadi
+va Telegram'ga darhol 200 qaytadi. Shunda sekin javoblar takrorlanmaydi.
+
+| Buyruq | Vazifasi |
+|---|---|
+| `/start`, `/help` | Qo'llanma; foydalanuvchi Telegram ID bilan `users` jadvaliga yoziladi |
+| Fayl yuborish | PDF/DOCX/TXT ni indekslaydi, holatini xabar qiladi va hujjatni avtomatik tanlaydi |
+| `/docs` | Hujjatlar ro'yxati: nomini bosib tanlash, 🗑 bilan (tasdiqlab) o'chirish |
+| Oddiy matn | Tanlangan hujjatdan manbali javob ("topilmadi" mantiqi backend'dagi bilan bir xil) |
+| `/clear` | Suhbat tarixini o'chiradi va hujjat tanlovini bekor qiladi |
+| `/connect` | Desktop uchun 6 xonali, 10 daqiqalik bir martalik kod (bazada faqat HMAC xeshi) |
+
+Bot faqat `TELEGRAM_BOT_TOKEN` va `TELEGRAM_WEBHOOK_SECRET` ikkalasi berilganda yoqiladi.
+
+**Ishga tushirish tartibi:**
+1. Migratsiyani qo'llang (`20261212100000_phase2_bot.sql`).
+2. Render → Environment: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` (`openssl rand -hex 32`).
+3. Deploy (loglarda `"telegramBot":"on"` ko'rinadi).
+4. Webhook'ni ro'yxatdan o'tkazing. Lokal `.env` da `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` (Render bilan bir xil) va `PUBLIC_URL` bo'lishi kerak:
+   ```bash
+   pnpm --filter @hujjat/backend set-webhook
+   ```
+   Holatni ko'rish:
+   ```bash
+   pnpm --filter @hujjat/backend set-webhook -- --info
+   ```
+
 ## Testlar
 ```bash
 pnpm test
@@ -117,10 +148,13 @@ Unit testlar API kalitlarsiz ishlaydi: Supabase va Gemini o'rniga soxta (fake) o
 Qamrab olinganlar: chunking, transliteratsiya, PDF/DOCX/TXT ajratish, Gemini klientlari (qayta urinish,
 batch), barcha servislar ("topilmadi" mantiqi ham), middleware va HTTP endpointlar.
 
-## Cheklovlar (1-bosqich)
+## Cheklovlar
 - DOCX va TXT da qat'iy sahifa yo'q, shuning uchun ularda manba faqat hujjat nomi bilan ko'rsatiladi (`page: null`).
 - Skanerlangan (rasm ko'rinishidagi) PDF dan matn ajratilmaydi, bunday holatda 422 qaytadi. OCR keyingi bosqichlarda.
 - Token soni belgilar orqali taxmin qilinadi (≈4 belgi = 1 token).
 - Auth: ichki kalit va Telegram ID. Desktop uchun bir martalik kod 2–3-bosqichda qo'shiladi.
 - `MIN_SIMILARITY` (0.6): o'lchovlarda mos savol ~0.78, boshqa mavzudagi savol ~0.67 ball oldi. Ballar bir-biriga yaqin, shuning uchun chegara faqat butunlay aloqasiz bo'laklarni chiqarib tashlaydi, "topilmadi" qarorini esa 2-to'siq (Gemini JSON va manba tekshiruvi) qabul qiladi. 4-bosqichdagi eval bilan aniqlashtiriladi.
 - Gemini bepul tarifida katta PDF indekslanayotganda 429 (limit) xatosi chiqishi mumkin. Bunday holatda bir daqiqa kutib, qayta yuklang.
+- Bot update'larni xotirada (bitta instansiya) qayta ishlaydi. Render jarayonni qayta ishga tushirsa, ayni paytda bajarilayotgan indekslash yoki javob yo'qolishi mumkin; foydalanuvchi faylni qayta yuboradi.
+- `/connect` kodi hozir faqat yaratiladi. Desktop'da uni kiritish (`redeem_connect_code`) 3-bosqichda qo'shiladi.
+- Suhbat tarixi saqlanadi (desktop chati uchun), lekin javob mantig'iga ta'sir qilmaydi: har savol alohida qidiriladi.
