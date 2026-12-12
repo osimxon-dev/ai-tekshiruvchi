@@ -1,0 +1,68 @@
+import { AppError } from "../errors";
+import { geminiPost, type GeminiHttpOptions } from "./http";
+
+export interface JsonGenerationRequest {
+  system: string;
+  prompt: string;
+  /** Gemini responseSchema (OpenAPI subset). */
+  schema: Record<string, unknown>;
+}
+
+export interface ChatClient {
+  generateJson(req: JsonGenerationRequest): Promise<unknown>;
+}
+
+export interface GeminiChatOptions extends GeminiHttpOptions {
+  model: string;
+  temperature?: number;
+}
+
+interface GenerateContentResponse {
+  candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
+  promptFeedback?: { blockReason?: string };
+}
+
+/** Javobdagi matn qismlarini birlashtiradi ("thought" qismlari tashlab yuboriladi). */
+export function extractResponseText(res: GenerateContentResponse): string {
+  if (res.promptFeedback?.blockReason) {
+    throw new AppError("UPSTREAM_ERROR", "AI so'rovni rad etdi.", { blockReason: res.promptFeedback.blockReason });
+  }
+  const candidate = res.candidates?.[0];
+  const text = (candidate?.content?.parts ?? [])
+    .filter((p) => !p.thought && typeof p.text === "string")
+    .map((p) => p.text)
+    .join("");
+  if (!text) {
+    throw new AppError("UPSTREAM_ERROR", "AI bo'sh javob qaytardi.", { finishReason: candidate?.finishReason });
+  }
+  return text;
+}
+
+export function parseJsonText(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (err) {
+    throw new AppError("UPSTREAM_ERROR", "AI javobi JSON formatida emas.", { text: text.slice(0, 300) }, { cause: err });
+  }
+}
+
+export function createGeminiChatClient(opts: GeminiChatOptions): ChatClient {
+  return {
+    async generateJson({ system, prompt, schema }) {
+      const res = await geminiPost<GenerateContentResponse>(
+        `models/${opts.model}:generateContent`,
+        {
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: schema,
+            ...(opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
+          },
+        },
+        opts,
+      );
+      return parseJsonText(extractResponseText(res));
+    },
+  };
+}
