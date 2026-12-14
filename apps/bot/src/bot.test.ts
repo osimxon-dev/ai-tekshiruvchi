@@ -151,7 +151,7 @@ describe("fayl yuborish", () => {
     expect(t.services.indexDocument).toHaveBeenCalledWith(USER_ID, {
       name: "mehnat-qoidalari.pdf",
       mimeType: "application/pdf",
-      bytes: new Uint8Array([37, 80, 68, 70]),
+      bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
     });
     expect(t.services.selectDocument).toHaveBeenCalledWith(USER_ID, DOC_ID);
     const edit = t.sent("editMessageText")[0]!.payload;
@@ -176,6 +176,9 @@ describe("fayl yuborish", () => {
 
   it("bir vaqtda ikki fayl yuborilsa — ikkalasi ham indekslanadi", async () => {
     const t = setupBot();
+    t.fetchImpl
+      .mockResolvedValueOnce(new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])))
+      .mockResolvedValueOnce(new Response(new Uint8Array([0x50, 0x4b, 0x03, 0x04])));
     const doc1 = makeDoc({ id: "44444444-4444-4444-8444-444444444444", name: "bir.pdf", pageCount: 2 });
     const doc2 = makeDoc({ id: "55555555-5555-4555-8555-555555555555", name: "ikki.docx", pageCount: null });
     t.services.indexDocument.mockResolvedValueOnce(doc1).mockResolvedValueOnce(doc2);

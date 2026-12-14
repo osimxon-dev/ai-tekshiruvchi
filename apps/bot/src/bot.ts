@@ -4,7 +4,7 @@ import type { BotConfig } from "grammy";
 
 type BotInfo = NonNullable<BotConfig<BotContext>["botInfo"]>;
 import { errorCode, userMessageFor } from "./errors";
-import { downloadTelegramFile, FileDownloadError, isSupportedFileName, TELEGRAM_DOWNLOAD_LIMIT_BYTES } from "./files";
+import { downloadTelegramFile, FileDownloadError, isSupportedFileBytes, isSupportedFileName, TELEGRAM_DOWNLOAD_LIMIT_BYTES } from "./files";
 import { formatAnswer, formatDocumentLine, TEXT } from "./messages";
 import { createThrottle, type Throttle } from "./throttle";
 import type { BotLogger, BotServices, BotUser } from "./types";
@@ -130,7 +130,9 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     const doc = ctx.message.document;
     const name = doc.file_name ?? "hujjat";
     if (!isSupportedFileName(name)) return void (await ctx.reply(TEXT.unsupportedFile));
-    if ((doc.file_size ?? 0) > fileLimit) return void (await ctx.reply(TEXT.fileTooLarge(Math.floor(fileLimit / MB))));
+    if ((doc.file_size ?? 0) > fileLimit) {
+      return void (await ctx.reply(TEXT.fileTooLarge(Math.max(1, Math.round(fileLimit / MB)))));
+    }
     if (await throttled(ctx)) return;
 
     const status = await ctx.reply(TEXT.indexing(name), HTML);
@@ -138,7 +140,11 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     try {
       const file = await ctx.api.getFile(doc.file_id);
       if (!file.file_path) throw new FileDownloadError();
-      const bytes = await downloadTelegramFile(opts.token, file.file_path, opts.fetchImpl);
+      const bytes = await downloadTelegramFile(opts.token, file.file_path, opts.fetchImpl, fileLimit);
+      if (!isSupportedFileBytes(name, bytes)) {
+        await edit(TEXT.unsupportedFile);
+        return;
+      }
       const indexed = await services.indexDocument(ctx.appUser.id, { name, mimeType: doc.mime_type ?? "", bytes });
       await services.selectDocument(ctx.appUser.id, indexed.id);
       await edit(TEXT.indexed(indexed));

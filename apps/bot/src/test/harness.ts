@@ -57,7 +57,7 @@ export function setupBot(
 ) {
   const services = fakeServices();
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-  const fetchImpl = vi.fn(async () => new Response(new Uint8Array([37, 80, 68, 70])));
+  const fetchImpl = vi.fn(async () => new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])));
   const bot = createBot({
     token: TOKEN,
     services,

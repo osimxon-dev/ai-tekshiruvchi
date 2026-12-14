@@ -59,6 +59,7 @@ export function buildContainer(env: Env, logger: Logger = createLogger(env.LOG_L
       embeddings,
       logger,
       chunkOptions: { chunkSizeTokens: env.CHUNK_SIZE_TOKENS, overlapTokens: env.CHUNK_OVERLAP_TOKENS },
+      maxUploadBytes,
     }),
     documents: createDocumentService({ documents, storage, logger }),
     answers: createAnswerService({ search, chat, logger, minSimilarity: env.MIN_SIMILARITY }),

@@ -15,6 +15,7 @@ export interface IndexingDeps {
   embeddings: EmbeddingClient;
   logger: Logger;
   chunkOptions: ChunkOptions;
+  maxUploadBytes?: number;
 }
 
 export interface PreparedDocument {
@@ -36,7 +37,7 @@ export function buildStoragePath(userId: string, kind: FileKind, id: string = ra
 /** Faylni tahlil qiladi: turini aniqlaydi, matnni ajratadi, bo'laklarga bo'ladi. */
 export async function prepareDocument(file: UploadedFile, options: ChunkOptions): Promise<PreparedDocument> {
   if (file.bytes.byteLength === 0) throw new AppError("EMPTY_DOCUMENT", "Fayl bo'sh.");
-  const kind = detectFileKind(file.name);
+  const kind = detectFileKind(file.name, file.bytes);
   const pages = await extractPages(kind, file.bytes);
   const chunks = chunkPages(pages, options);
   if (chunks.length === 0) {
@@ -63,6 +64,10 @@ export async function embedChunks(
 export function createIndexingService(deps: IndexingDeps): IndexingService {
   return {
     async indexDocument(userId, file) {
+      if (deps.maxUploadBytes !== undefined && file.bytes.byteLength > deps.maxUploadBytes) {
+        const maxMb = Math.max(1, Math.round(deps.maxUploadBytes / (1024 * 1024)));
+        throw new AppError("FILE_TOO_LARGE", `Fayl hajmi ${maxMb} MB dan oshmasligi kerak.`);
+      }
       const prepared = await prepareDocument(file, deps.chunkOptions);
       const storagePath = buildStoragePath(userId, prepared.kind);
       const mimeType = MIME_BY_KIND[prepared.kind];
