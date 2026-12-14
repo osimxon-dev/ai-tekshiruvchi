@@ -21,7 +21,6 @@ export interface ApiClientDeps {
 
 export interface ApiClient {
   connect(code: string): Promise<ConnectResponse>;
-  disconnect(): Promise<void>;
   listDocuments(): Promise<DocumentDto[]>;
   uploadDocument(file: File): Promise<DocumentDto>;
   ask(request: ChatRequest): Promise<ChatResponse>;
@@ -60,10 +59,7 @@ export function createApiClient(deps: ApiClientDeps): ApiClient {
   });
 
   return {
-    connect: (code) => json<ConnectResponse>("/api/connect", post({ code })),
-    async disconnect() {
-      await send("/api/connect", { method: "DELETE" });
-    },
+    connect: (code) => json<ConnectResponse>("/api/auth/connect", post({ code })),
     async listDocuments() {
       return (await json<{ documents: DocumentDto[] }>("/api/documents")).documents;
     },

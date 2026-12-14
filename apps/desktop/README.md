@@ -14,8 +14,6 @@ cp apps/desktop/.env.example apps/desktop/.env
 `VITE_API_URL` ga backend manzilini yozing. Manzil build vaqtida ilovaga yoziladi va HTTP ruxsati faqat
 shu manzilning `/api/*` yo'llariga beriladi (`src-tauri/build.rs`). O'zgartirsangiz, qayta build qiling.
 
-Serverda `20261214000000_desktop_tokens.sql` migratsiyasi qo'llangan bo'lishi kerak.
-
 ## Ishga tushirish
 ```bash
 pnpm --filter desktop tauri dev
@@ -27,7 +25,7 @@ pnpm --filter desktop tauri build
 
 ## Ulanish
 Telegram botda `/connect` → 6 xonali kodni ilovaga kiriting (10 daqiqa amal qiladi, bir marta ishlaydi).
-Token 90 kun amal qiladi; "Chiqish" uni serverda ham bekor qiladi.
+Token 30 kun amal qiladi. "Chiqish" uni shu kompyuterdan o'chiradi (serverda bekor qilish yo'li hozircha yo'q).
 
 ## Testlar
 ```bash

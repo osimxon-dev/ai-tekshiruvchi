@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ConnectScreen } from "./components/ConnectScreen";
 import { Workspace } from "./components/Workspace";
 import { errorMessage } from "./lib/api";
-import { api, setOnSessionExpired, setToken, tokenStore } from "./lib/client";
+import { setOnSessionExpired, setToken, tokenStore } from "./lib/client";
 
 type State = { status: "loading" } | { status: "signedOut"; notice: string | null } | { status: "signedIn" };
 
@@ -13,12 +13,6 @@ export function App() {
     setToken(null);
     await tokenStore.clear().catch(() => {});
     setState({ status: "signedOut", notice });
-  }
-
-  async function disconnect() {
-    // Server javob bermasa ham lokal token o'chadi
-    await api.disconnect().catch(() => {});
-    await signOut(null);
   }
 
   async function connected(token: string) {
@@ -42,5 +36,5 @@ export function App() {
 
   if (state.status === "loading") return <p className="p-6 text-sm text-slate-500">Yuklanmoqda…</p>;
   if (state.status === "signedOut") return <ConnectScreen notice={state.notice} onConnected={connected} />;
-  return <Workspace onDisconnect={() => void disconnect()} />;
+  return <Workspace onDisconnect={() => void signOut(null)} />;
 }

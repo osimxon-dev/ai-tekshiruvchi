@@ -25,9 +25,9 @@ function setup(response: Response | Error, token: string | null = "tok") {
 
 describe("apiClient", () => {
   it("kodni yuboradi; token bo'lmasa authorization sarlavhasi yo'q", async () => {
-    const { api, sent } = setup(json({ token: "t", expiresAt: "x" }, 201), null);
-    await expect(api.connect("123456")).resolves.toEqual({ token: "t", expiresAt: "x" });
-    expect(sent().url).toBe("https://example.test/api/connect");
+    const { api, sent } = setup(json({ token: "t", tokenType: "Bearer", expiresIn: 60 }), null);
+    await expect(api.connect("123456")).resolves.toEqual({ token: "t", tokenType: "Bearer", expiresIn: 60 });
+    expect(sent().url).toBe("https://example.test/api/auth/connect");
     expect(JSON.parse(sent().init.body as string)).toEqual({ code: "123456" });
     expect(sent().headers.has("authorization")).toBe(false);
   });
@@ -42,12 +42,6 @@ describe("apiClient", () => {
     const { api, sent } = setup(json({ id: "1" }, 201));
     await api.uploadDocument(new File(["salom"], "a.txt"));
     expect((sent().init.body as FormData).get("file")).toBeInstanceOf(File);
-  });
-
-  it("disconnect 204 javobida xato bermaydi", async () => {
-    const { api, sent } = setup(new Response(null, { status: 204 }));
-    await api.disconnect();
-    expect(sent().init.method).toBe("DELETE");
   });
 
   it("server xabarini xatoga aylantiradi va 401 da onUnauthorized chaqiradi", async () => {

@@ -161,9 +161,8 @@ batch), barcha servislar ("topilmadi" mantiqi ham), middleware va HTTP endpointl
 - DOCX va TXT da qat'iy sahifa yo'q, shuning uchun ularda manba faqat hujjat nomi bilan ko'rsatiladi (`page: null`).
 - Skanerlangan (rasm ko'rinishidagi) PDF dan matn ajratilmaydi, bunday holatda 422 qaytadi. OCR keyingi bosqichlarda.
 - Token soni belgilar orqali taxmin qilinadi (≈4 belgi = 1 token).
-- Auth: bot ichki kalit va Telegram ID bilan, desktop esa `/connect` kodi evaziga berilgan Bearer token bilan kiradi.
+- Auth: desktop `/connect` kodini `POST /api/auth/connect` orqali 30 kunlik Bearer tokenga almashtiradi.
 - `MIN_SIMILARITY` (0.6): o'lchovlarda mos savol ~0.78, boshqa mavzudagi savol ~0.67 ball oldi. Ballar bir-biriga yaqin, shuning uchun chegara faqat butunlay aloqasiz bo'laklarni chiqarib tashlaydi, "topilmadi" qarorini esa 2-to'siq (Gemini JSON va manba tekshiruvi) qabul qiladi. 4-bosqichdagi eval bilan aniqlashtiriladi.
 - Gemini bepul tarifida katta PDF indekslanayotganda 429 (limit) xatosi chiqishi mumkin. Bunday holatda bir daqiqa kutib, qayta yuklang.
 - Bot update'larni xotirada (bitta instansiya) qayta ishlaydi. Render jarayonni qayta ishga tushirsa, ayni paytda bajarilayotgan indekslash yoki javob yo'qolishi mumkin; foydalanuvchi faylni qayta yuboradi.
-- `/api/connect` urinishlar limiti xotirada turadi (bitta server instansiyasi uchun).
 - Suhbat tarixi saqlanadi (desktop chati uchun), lekin javob mantig'iga ta'sir qilmaydi: har savol alohida qidiriladi.
