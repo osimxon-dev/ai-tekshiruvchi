@@ -1,0 +1,142 @@
+[
+  {
+    "id": 1,
+    "question": "Kompaniyada ish kuni soat nechada boshlanadi?",
+    "expected": "Kompaniyada ish kuni soat 9:00 da boshlanadi va 18:00 da tugaydi.",
+    "page": 1,
+    "answerable": true
+  },
+  {
+    "id": 2,
+    "question": "Иш куни соат нечада тугайди?",
+    "expected": "Kompaniyada ish kuni soat 9:00 da boshlanadi va 18:00 da tugaydi.",
+    "page": 1,
+    "answerable": true
+  },
+  {
+    "id": 3,
+    "question": "Tushlik tanaffusi soat nechadan nechagacha davom etadi?",
+    "expected": "Tushlik tanaffusi 13:00 dan 14:00 gacha davom etadi.",
+    "page": 1,
+    "answerable": true
+  },
+  {
+    "id": 4,
+    "question": "Компанияда иш ҳафтаси қайси кунларда ва неча кунлик?",
+    "expected": "Ish haftasi dushanbadan jumagacha, besh kunlik.",
+    "page": 1,
+    "answerable": true
+  },
+  {
+    "id": 5,
+    "question": "Kompaniyada ish vaqti hamda tushlik tanaffusi qanday belgilangan?",
+    "expected": "Kompaniyada ish kuni soat 9:00 da boshlanadi va 18:00 da tugaydi. Tushlik tanaffusi 13:00 dan 14:00 gacha davom etadi.",
+    "page": 1,
+    "answerable": true
+  },
+  {
+    "id": 6,
+    "question": "Har bir xodimga yiliga necha kunlik haq to'lanadigan ta'til beriladi?",
+    "expected": "Har bir xodimga yiliga 21 kalendar kunlik haq to'lanadigan ta'til beriladi.",
+    "page": 2,
+    "answerable": true
+  },
+  {
+    "id": 7,
+    "question": "Таътилга чиқиш учун камида неча кун олдин ариза ёзилади?",
+    "expected": "Ta'tilga chiqish uchun kamida 14 kun oldin ariza yoziladi.",
+    "page": 2,
+    "answerable": true
+  },
+  {
+    "id": 8,
+    "question": "Kasallik varaqasi bo'lsa, kasallik kunlari ta'til hisobiga kiradimi?",
+    "expected": "Kasallik varaqasi bo'lsa, kasallik kunlari ta'til hisobiga kirmaydi.",
+    "page": 2,
+    "answerable": true
+  },
+  {
+    "id": 9,
+    "question": "Ходимларга бериладиган йиллик таътил ҳақ тўланадиганми ва неча календар кун?",
+    "expected": "Har bir xodimga yiliga 21 kalendar kunlik haq to'lanadigan ta'til beriladi.",
+    "page": 2,
+    "answerable": true
+  },
+  {
+    "id": 10,
+    "question": "Ta'tilga chiqish uchun ariza muddati va kasallik kunlari tartibi qanday?",
+    "expected": "Ta'tilga chiqish uchun kamida 14 kun oldin ariza yoziladi. Kasallik varaqasi bo'lsa, kasallik kunlari ta'til hisobiga kirmaydi.",
+    "page": 2,
+    "answerable": true
+  },
+  {
+    "id": 11,
+    "question": "Xodimlar haftasiga necha kungacha masofadan ishlashi mumkin?",
+    "expected": "Xodimlar haftasiga 2 kungacha masofadan (uydan) ishlashi mumkin.",
+    "page": 3,
+    "answerable": true
+  },
+  {
+    "id": 12,
+    "question": "Масофавий иш кунлари ким билан олдиндан келишилади?",
+    "expected": "Masofaviy ish kunlari bo'lim rahbari bilan oldindan kelishiladi.",
+    "page": 3,
+    "answerable": true
+  },
+  {
+    "id": 13,
+    "question": "Masofaviy ishda xodim qaysi soatlar oralig'ida aloqada bo'lishi shart?",
+    "expected": "Masofaviy ishda xodim soat 10:00 dan 17:00 gacha aloqada bo'lishi shart.",
+    "page": 3,
+    "answerable": true
+  },
+  {
+    "id": 14,
+    "question": "Ходимлар уйдан ишлаши мумкинми ва бу неча кунгача рухсат этилади?",
+    "expected": "Xodimlar haftasiga 2 kungacha masofadan (uydan) ishlashi mumkin.",
+    "page": 3,
+    "answerable": true
+  },
+  {
+    "id": 15,
+    "question": "Masofaviy ish kunlarini kelishish va aloqada bo'lish talabi qanday?",
+    "expected": "Masofaviy ish kunlari bo'lim rahbari bilan oldindan kelishiladi. Masofaviy ishda xodim soat 10:00 dan 17:00 gacha aloqada bo'lishi shart.",
+    "page": 3,
+    "answerable": true
+  },
+  {
+    "id": 16,
+    "question": "Kompaniyada oylik maosh oyning qaysi sanasida to'lanadi?",
+    "expected": "Bu hujjatda topilmadi",
+    "page": null,
+    "answerable": false
+  },
+  {
+    "id": 17,
+    "question": "Янги ходимлар учун синов муддати неча ой давом этади?",
+    "expected": "Bu hujjatda topilmadi",
+    "page": null,
+    "answerable": false
+  },
+  {
+    "id": 18,
+    "question": "Ishdan tashqari ishlaganlik uchun qo'shimcha haq miqdori qancha?",
+    "expected": "Bu hujjatda topilmadi",
+    "page": null,
+    "answerable": false
+  },
+  {
+    "id": 19,
+    "question": "Ходимлар учун кийиниш қоидалари (дресс-код) қандай белгиланган?",
+    "expected": "Bu hujjatda topilmadi",
+    "page": null,
+    "answerable": false
+  },
+  {
+    "id": 20,
+    "question": "Ishga qabul qilishda qanday hujjatlar topshirish talab qilinadi?",
+    "expected": "Bu hujjatda topilmadi",
+    "page": null,
+    "answerable": false
+  }
+]
