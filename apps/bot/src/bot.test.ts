@@ -209,6 +209,22 @@ describe("fayl yuborish", () => {
     expect(t.sent("getFile")).toHaveLength(0);
   });
 
+  it("file_size bo'lmasa ham maxFileBytes dan katta oqim rad etiladi", async () => {
+    const t = setupBot({ maxFileBytes: 5 });
+    t.fetchImpl.mockResolvedValueOnce(new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31])));
+    await t.sendDocument({ file_name: "katta.pdf", file_size: undefined });
+    expect(t.sent("editMessageText")[0]!.payload.text).toContain("oshmasligi kerak");
+    expect(t.services.indexDocument).not.toHaveBeenCalled();
+  });
+
+  it("kengaytmaga mos kelmaydigan magic bytes — indekslanmaydi", async () => {
+    const t = setupBot();
+    t.fetchImpl.mockResolvedValueOnce(new Response(new TextEncoder().encode("bu pdf emas")));
+    await t.sendDocument({ file_name: "soxta.pdf", file_size: 11 });
+    expect(t.sent("editMessageText")[0]!.payload.text).toBe(TEXT.unsupportedFile);
+    expect(t.services.indexDocument).not.toHaveBeenCalled();
+  });
+
   it("indekslash xatosi holat xabarida o'zbekcha ko'rsatiladi", async () => {
     const t = setupBot();
     t.services.indexDocument.mockRejectedValue(

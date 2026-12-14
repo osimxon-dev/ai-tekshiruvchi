@@ -78,4 +78,24 @@ describe("indexingService.indexDocument", () => {
     expect(deps.storage.upload).not.toHaveBeenCalled();
     expect(deps.documents.create).not.toHaveBeenCalled();
   });
+
+  it("MAX_UPLOAD_MB dan katta fayl va soxta magic bytes rad etiladi", async () => {
+    const deps = {
+      documents: fakeDocumentRepo(),
+      chunks: fakeChunkRepo(),
+      storage: fakeStorage(),
+      embeddings: fakeEmbeddings(),
+      logger: silentLogger,
+      chunkOptions,
+      maxUploadBytes: 10,
+    };
+    const service = createIndexingService(deps);
+    await expect(service.indexDocument(USER.id, txt("a.txt", "01234567890"))).rejects.toMatchObject({
+      code: "FILE_TOO_LARGE",
+    });
+    await expect(service.indexDocument(USER.id, txt("soxta.pdf", "matn"))).rejects.toMatchObject({
+      code: "UNSUPPORTED_FILE",
+    });
+    expect(deps.storage.upload).not.toHaveBeenCalled();
+  });
 });
