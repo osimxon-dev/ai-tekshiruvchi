@@ -26,7 +26,7 @@ describe("documentService", () => {
   it("hujjatni bazadan va storage'dan o'chiradi", async () => {
     const { deps, service } = setup();
     await service.remove(USER.id, DOC_ID);
-    expect(deps.documents.delete).toHaveBeenCalledWith(DOC_ID);
+    expect(deps.documents.delete).toHaveBeenCalledWith(USER.id, DOC_ID);
     expect(deps.storage.remove).toHaveBeenCalledWith(`${USER.id}/x.pdf`);
   });
 

@@ -8,7 +8,7 @@ export interface DocumentRepository {
   markFailed(id: string, error: string): Promise<void>;
   listByUser(userId: string): Promise<DocumentRecord[]>;
   findForUser(userId: string, id: string): Promise<DocumentRecord | null>;
-  delete(id: string): Promise<void>;
+  delete(userId: string, id: string): Promise<void>;
 }
 
 interface DocumentRow {
@@ -86,8 +86,8 @@ export function createDocumentRepository(db: Db): DocumentRepository {
       throwIfDbError(error, "documents.find");
       return data ? toRecord(data) : null;
     },
-    async delete(id) {
-      const { error } = await table().delete().eq("id", id);
+    async delete(userId, id) {
+      const { error } = await table().delete().eq("user_id", userId).eq("id", id);
       throwIfDbError(error, "documents.delete");
     },
   };

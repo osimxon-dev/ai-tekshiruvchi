@@ -36,7 +36,7 @@ export function createDocumentService(deps: DocumentDeps): DocumentService {
     async remove(userId, documentId) {
       const doc = await deps.documents.findForUser(userId, documentId);
       if (!doc) throw new AppError("NOT_FOUND", "Hujjat topilmadi.");
-      await deps.documents.delete(doc.id); // bo'laklar CASCADE bilan o'chadi
+      await deps.documents.delete(userId, doc.id); // bo'laklar CASCADE bilan o'chadi
       await deps.storage.remove(doc.storagePath).catch((err: unknown) => {
         // Baza toza — storage'dagi qoldiq faylni logga yozamiz, foydalanuvchiga xato bermaymiz
         deps.logger.warn("storage cleanup failed", { path: doc.storagePath, error: String(err) });
