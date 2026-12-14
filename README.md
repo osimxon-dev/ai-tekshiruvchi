@@ -138,6 +138,11 @@ Bot faqat `TELEGRAM_BOT_TOKEN` va `TELEGRAM_WEBHOOK_SECRET` ikkalasi berilganda 
    pnpm --filter @hujjat/backend set-webhook -- --info
    ```
 
+## Rate limit
+
+- `/api/documents` va `/api/chat`: foydalanuvchi bo'yicha (`RATE_LIMIT_MAX`), auth'dan keyin.
+- `/api/auth/connect`: IP bo'yicha 5 va jami 30 urinish/daqiqa, 6 xonali kodni saralab topishga qarshi.
+
 ## Rate limitdan ozod qilish
 
 Kerakli foydalanuvchiga Supabase SQL Editor'da bayroq qo'ying. Unga API limiti ham, bot limiti ham qo'llanmaydi:

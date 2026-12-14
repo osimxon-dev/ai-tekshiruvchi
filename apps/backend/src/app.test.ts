@@ -10,13 +10,13 @@ const TOKEN_SECRET = "test-auth-token-secret-123456";
 const bearer = (userId = USER.id) => ({ authorization: `Bearer ${signAuthToken(userId, TOKEN_SECRET)}` });
 const headers = bearer();
 
-function setup(overrides: Partial<AppDeps["services"]> = {}, rateMax = 100) {
+function setup(overrides: Partial<AppDeps["services"]> = {}, rateMax = 100, unlimited = false) {
   const services: AppDeps["services"] = {
     users: {
       ensureTelegramUser: vi.fn(async () => USER),
       getById: vi.fn(async (id: string) => {
         if (id !== USER.id) throw new AppError("UNAUTHORIZED", "Foydalanuvchi topilmadi.");
-        return USER;
+        return { ...USER, unlimited };
       }),
     },
     indexing: { indexDocument: vi.fn(async () => makeDocument({ status: "ready", chunkCount: 3 })) },
@@ -187,5 +187,60 @@ describe("noma'lum manzil", () => {
     const res = await setup().app.request("/yoq");
     expect(res.status).toBe(404);
     expect(await res.json()).toMatchObject({ error: { code: "NOT_FOUND" } });
+  });
+});
+
+const connect = (app: ReturnType<typeof setup>["app"], h: Record<string, string> = {}, code = "000000") =>
+  app.request("/api/auth/connect", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...h },
+    body: JSON.stringify({ code }),
+  });
+
+describe("POST /api/auth/connect limiti", () => {
+  it("bitta IP dan 6-urinish — 429, kod tekshirilmaydi", async () => {
+    const { app, services } = setup();
+    const ip = { "x-forwarded-for": "1.1.1.1" };
+    for (let i = 0; i < 5; i++) expect((await connect(app, ip)).status).toBe(401);
+    const res = await connect(app, ip, "123456");
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBeTruthy();
+    expect(services.connect.redeemCode).toHaveBeenCalledTimes(5);
+  });
+
+  it("IP sarlavhasini almashtirib ham umumiy limitdan o'tib bo'lmaydi", async () => {
+    const { app, services } = setup();
+    for (let i = 0; i < 30; i++) expect((await connect(app, { "x-forwarded-for": `10.0.0.${i}` })).status).toBe(401);
+    expect((await connect(app, { "x-forwarded-for": "10.0.1.1", "cf-connecting-ip": "10.0.1.2" })).status).toBe(429);
+    expect(services.connect.redeemCode).toHaveBeenCalledTimes(30);
+  });
+
+  it("bloklangan IP umumiy limitni sarflamaydi", async () => {
+    const { app } = setup();
+    for (let i = 0; i < 40; i++) await connect(app, { "x-forwarded-for": "1.1.1.1" });
+    expect((await connect(app, { "x-forwarded-for": "2.2.2.2" }, "123456")).status).toBe(200);
+  });
+});
+
+describe("foydalanuvchi limiti", () => {
+  const list = (app: ReturnType<typeof setup>["app"], h: Record<string, string> = {}) =>
+    app.request("/api/documents", { headers: { ...headers, ...h } });
+
+  it("x-forwarded-for o'zgarsa ham foydalanuvchi bo'yicha sanaydi, har so'rov bir marta", async () => {
+    const { app } = setup({}, 2);
+    expect((await list(app, { "x-forwarded-for": "1.1.1.1" })).status).toBe(200);
+    expect((await list(app, { "x-forwarded-for": "2.2.2.2" })).status).toBe(200);
+    expect((await list(app, { "x-forwarded-for": "3.3.3.3" })).status).toBe(429);
+  });
+
+  it("unlimited foydalanuvchiga limit qo'llanmaydi", async () => {
+    const { app } = setup({}, 1, true);
+    for (let i = 0; i < 4; i++) expect((await list(app)).status).toBe(200);
+  });
+
+  it("tokensiz so'rov — 401 (429 emas)", async () => {
+    const { app } = setup({}, 1);
+    for (let i = 0; i < 3; i++) expect((await app.request("/api/documents")).status).toBe(401);
+    expect((await app.request("/api/chat", { method: "POST" })).status).toBe(401);
   });
 });
