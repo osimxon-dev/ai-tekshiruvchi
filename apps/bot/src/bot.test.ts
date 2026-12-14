@@ -121,6 +121,23 @@ describe("savol-javob", () => {
     await t.sendText("a".repeat(2001));
     expect(t.lastText()).toMatch(/2000/);
   });
+
+  it("juda uzun savol (limitdan oshsa) — tushunarli xabar beradi va ask chaqirilmaydi", async () => {
+    const t = setupBot();
+    t.services.getSelectedDocument.mockResolvedValue(makeDoc());
+    await t.sendText("a".repeat(2001));
+    expect(t.lastText()).toBe("Savol 2 dan 2000 belgigacha bo'lishi kerak.");
+    expect(t.services.ask).not.toHaveBeenCalled();
+  });
+
+  it("hujjat hali 'processing' holatida bo'lsa — savolga javob izlamaydi", async () => {
+    const t = setupBot();
+    t.services.getSelectedDocument.mockResolvedValue(null);
+    t.services.listDocuments.mockResolvedValue([makeDoc({ status: "processing" })]);
+    await t.sendText("Ta'til necha kun?");
+    expect(t.lastText()).toBe(TEXT.selectFirst);
+    expect(t.services.ask).not.toHaveBeenCalled();
+  });
 });
 
 describe("fayl yuborish", () => {
@@ -134,7 +151,7 @@ describe("fayl yuborish", () => {
     expect(t.services.indexDocument).toHaveBeenCalledWith(USER_ID, {
       name: "mehnat-qoidalari.pdf",
       mimeType: "application/pdf",
-      bytes: new Uint8Array([37, 80, 68, 70]),
+      bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
     });
     expect(t.services.selectDocument).toHaveBeenCalledWith(USER_ID, DOC_ID);
     const edit = t.sent("editMessageText")[0]!.payload;
@@ -149,11 +166,63 @@ describe("fayl yuborish", () => {
     expect(t.services.indexDocument).not.toHaveBeenCalled();
   });
 
+  it("noto'g'ri format (.exe) — rad etiladi va yuklab olinmaydi", async () => {
+    const t = setupBot();
+    await t.sendDocument({ file_name: "dastur.exe", mime_type: "application/x-msdownload", file_size: 2048 });
+    expect(t.lastText()).toBe(TEXT.unsupportedFile);
+    expect(t.sent("getFile")).toHaveLength(0);
+    expect(t.services.indexDocument).not.toHaveBeenCalled();
+  });
+
+  it("bir vaqtda ikki fayl yuborilsa — ikkalasi ham indekslanadi", async () => {
+    const t = setupBot();
+    t.fetchImpl
+      .mockResolvedValueOnce(new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])))
+      .mockResolvedValueOnce(new Response(new Uint8Array([0x50, 0x4b, 0x03, 0x04])));
+    const doc1 = makeDoc({ id: "44444444-4444-4444-8444-444444444444", name: "bir.pdf", pageCount: 2 });
+    const doc2 = makeDoc({ id: "55555555-5555-4555-8555-555555555555", name: "ikki.docx", pageCount: null });
+    t.services.indexDocument.mockResolvedValueOnce(doc1).mockResolvedValueOnce(doc2);
+
+    await Promise.all([
+      t.sendDocument({ file_id: "F1", file_unique_id: "U1", file_name: "bir.pdf", mime_type: "application/pdf", file_size: 500 }),
+      t.sendDocument({
+        file_id: "F2",
+        file_unique_id: "U2",
+        file_name: "ikki.docx",
+        mime_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        file_size: 700,
+      }),
+    ]);
+
+    expect(t.services.indexDocument).toHaveBeenCalledTimes(2);
+    expect(t.services.indexDocument).toHaveBeenCalledWith(USER_ID, expect.objectContaining({ name: "bir.pdf" }));
+    expect(t.services.indexDocument).toHaveBeenCalledWith(USER_ID, expect.objectContaining({ name: "ikki.docx" }));
+    expect(t.services.selectDocument).toHaveBeenCalledWith(USER_ID, doc1.id);
+    expect(t.services.selectDocument).toHaveBeenCalledWith(USER_ID, doc2.id);
+    expect(t.sent("editMessageText")).toHaveLength(2);
+  });
+
   it("20 MB dan katta fayl — yuklab olinmaydi", async () => {
     const t = setupBot();
     await t.sendDocument({ file_name: "katta.pdf", file_size: 25 * 1024 * 1024 });
     expect(t.lastText()).toBe(TEXT.fileTooLarge(20));
     expect(t.sent("getFile")).toHaveLength(0);
+  });
+
+  it("file_size bo'lmasa ham maxFileBytes dan katta oqim rad etiladi", async () => {
+    const t = setupBot({ maxFileBytes: 5 });
+    t.fetchImpl.mockResolvedValueOnce(new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31])));
+    await t.sendDocument({ file_name: "katta.pdf", file_size: undefined });
+    expect(t.sent("editMessageText")[0]!.payload.text).toContain("oshmasligi kerak");
+    expect(t.services.indexDocument).not.toHaveBeenCalled();
+  });
+
+  it("kengaytmaga mos kelmaydigan magic bytes — indekslanmaydi", async () => {
+    const t = setupBot();
+    t.fetchImpl.mockResolvedValueOnce(new Response(new TextEncoder().encode("bu pdf emas")));
+    await t.sendDocument({ file_name: "soxta.pdf", file_size: 11 });
+    expect(t.sent("editMessageText")[0]!.payload.text).toBe(TEXT.unsupportedFile);
+    expect(t.services.indexDocument).not.toHaveBeenCalled();
   });
 
   it("indekslash xatosi holat xabarida o'zbekcha ko'rsatiladi", async () => {

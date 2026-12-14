@@ -2,14 +2,14 @@ import type { WebhookProcessor } from "@hujjat/bot";
 import { Hono } from "hono";
 import { TELEGRAM_WEBHOOK_PATH } from "./config/env";
 import { auth, errorHandler, notFoundHandler, rateLimit, requestLogger, type RateLimiter } from "./middleware";
-import { chatRoutes, documentRoutes, healthRoutes, telegramRoutes } from "./routes";
-import type { AnswerService, DocumentService, IndexingService, UserService } from "./services";
+import { authRoutes, chatRoutes, documentRoutes, healthRoutes, telegramRoutes } from "./routes";
+import type { AnswerService, ConnectService, DocumentService, IndexingService, UserService } from "./services";
 import type { Logger } from "./lib/logger";
 import type { AppEnv } from "./types";
 
 export interface AppDeps {
   logger: Logger;
-  internalApiKey: string;
+  authTokenSecret: string;
   maxUploadBytes: number;
   exposeErrorDetails: boolean;
   rateLimiter: RateLimiter;
@@ -18,6 +18,7 @@ export interface AppDeps {
     indexing: IndexingService;
     documents: DocumentService;
     answers: AnswerService;
+    connect: ConnectService;
   };
   /** Bot sozlangan bo'lsa (TELEGRAM_BOT_TOKEN + TELEGRAM_WEBHOOK_SECRET) — webhook ulanadi. */
   telegram?: { secret: string; processor: WebhookProcessor };
@@ -32,7 +33,7 @@ export function createApp(deps: AppDeps) {
 
   app.route("/health", healthRoutes());
 
-  // /api/* dan tashqarida: x-api-key va API rate limit emas, webhook secret bilan himoyalanadi
+  // /api/* dan tashqarida: webhook secret bilan himoyalanadi
   if (deps.telegram) {
     app.route(
       TELEGRAM_WEBHOOK_PATH,
@@ -40,7 +41,15 @@ export function createApp(deps: AppDeps) {
     );
   }
 
-  app.use("/api/*", auth(deps.internalApiKey, deps.services.users), rateLimit(deps.rateLimiter));
+  app.use("/api/*", rateLimit(deps.rateLimiter));
+  app.route("/api/auth", authRoutes({ connect: deps.services.connect, tokenSecret: deps.authTokenSecret }));
+
+  const requireAuth = auth(deps.authTokenSecret, deps.services.users);
+  app.use("/api/documents", requireAuth);
+  app.use("/api/documents/*", requireAuth);
+  app.use("/api/chat", requireAuth);
+  app.use("/api/chat/*", requireAuth);
+
   app.route(
     "/api/documents",
     documentRoutes({

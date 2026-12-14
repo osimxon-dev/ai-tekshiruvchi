@@ -22,6 +22,12 @@ describe("detectFileKind", () => {
     expect(() => detectFileKind("rasm.png")).toThrow(AppError);
     expect(() => detectFileKind("eski.doc")).toThrow(/docx/);
   });
+  it("magic bytes kengaytmaga mos kelmasa UNSUPPORTED_FILE", () => {
+    expect(() => detectFileKind("soxta.pdf", new TextEncoder().encode("bu pdf emas"))).toThrow(/mos kelmaydi/);
+    expect(() => detectFileKind("soxta.docx", new TextEncoder().encode("bu zip emas"))).toThrow(/mos kelmaydi/);
+    expect(() => detectFileKind("binar.txt", new Uint8Array([0x61, 0x00, 0x62]))).toThrow(/mos kelmaydi/);
+    expect(() => detectFileKind("noto'g'ri.txt", new Uint8Array([0xff, 0xfe]))).toThrow(/mos kelmaydi/);
+  });
 });
 
 describe("extractTxtPages", () => {
@@ -35,6 +41,10 @@ describe("extractTxtPages", () => {
       { page: 1, text: "birinchi" },
       { page: 2, text: "ikkinchi" },
     ]);
+  });
+  it("null-bayt yoki noto'g'ri UTF-8 bo'lsa UNSUPPORTED_FILE", () => {
+    expect(() => extractTxtPages(new Uint8Array([0x41, 0x00]))).toThrow(AppError);
+    expect(() => extractTxtPages(new Uint8Array([0xff, 0xfe]))).toThrow(AppError);
   });
 });
 

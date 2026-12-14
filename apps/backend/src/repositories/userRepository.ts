@@ -3,6 +3,7 @@ import { throwIfDbError, type Db } from "./supabaseClient";
 
 export interface UserRepository {
   upsertByTelegramId(telegramId: number): Promise<User>;
+  findById(id: string): Promise<User | null>;
   getSelectedDocumentId(userId: string): Promise<string | null>;
   setSelectedDocumentId(userId: string, documentId: string | null): Promise<void>;
 }
@@ -32,6 +33,11 @@ export function createUserRepository(db: Db): UserRepository {
         .single<UserRow>();
       throwIfDbError(error, "users.upsert");
       return toUser(data!);
+    },
+    async findById(id) {
+      const { data, error } = await db.from("users").select().eq("id", id).maybeSingle<UserRow>();
+      throwIfDbError(error, "users.findById");
+      return data ? toUser(data) : null;
     },
     async getSelectedDocumentId(userId) {
       const { data, error } = await db

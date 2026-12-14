@@ -20,8 +20,12 @@ export const envSchema = z.object({
   EMBEDDING_DIMENSIONS: intFromEnv(768),
   GEMINI_TEMPERATURE: z.coerce.number().min(0).max(2).optional(),
 
-  /** Bot va boshqa ishonchli mijozlar uchun ichki kalit (x-api-key). */
+  /** Ichki/admin ishlar uchun kalit. Yaratish: openssl rand -hex 32 */
   INTERNAL_API_KEY: z.string(required("INTERNAL_API_KEY")).min(16, "INTERNAL_API_KEY kamida 16 belgi bo'lishi kerak"),
+  /** Desktop ulanish kodlari uchun HMAC kaliti (berilmasa INTERNAL_API_KEY ishlatiladi). */
+  CONNECT_CODE_SECRET: z.string().min(16, "CONNECT_CODE_SECRET kamida 16 belgi bo'lishi kerak").optional(),
+  /** Desktop Bearer tokenlarini imzolash kaliti (berilmasa CONNECT_CODE_SECRET/INTERNAL_API_KEY). */
+  AUTH_TOKEN_SECRET: z.string().min(16, "AUTH_TOKEN_SECRET kamida 16 belgi bo'lishi kerak").optional(),
 
   CHUNK_SIZE_TOKENS: intFromEnv(500),
   CHUNK_OVERLAP_TOKENS: z.coerce.number().int().min(0).default(60),

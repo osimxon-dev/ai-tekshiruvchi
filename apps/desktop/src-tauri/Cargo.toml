@@ -1,0 +1,22 @@
+[package]
+name = "hujjat-yordamchi"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "hujjat_yordamchi_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-http = "2"
+# Linux: Secret Service (GNOME Keyring), macOS: Keychain, Windows: Credential Manager
+keyring = "4"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

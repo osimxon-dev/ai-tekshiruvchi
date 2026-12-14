@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { errorCode, userMessageFor } from "./errors";
-import { downloadTelegramFile, FileDownloadError, isSupportedFileName } from "./files";
+import { downloadTelegramFile, FileDownloadError, FileTooLargeError, isSupportedFileBytes, isSupportedFileName } from "./files";
 import { escapeHtml, formatAnswer, formatDocumentLine, TEXT, truncate } from "./messages";
 import { createThrottle } from "./throttle";
 import { makeDoc } from "./test/harness";
@@ -53,9 +53,33 @@ describe("files", () => {
     expect(isSupportedFileName("noext")).toBe(false);
   });
 
+  it("isSupportedFileBytes magic bytes va UTF-8 ni tekshiradi", () => {
+    expect(isSupportedFileBytes("a.pdf", new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]))).toBe(true);
+    expect(isSupportedFileBytes("a.pdf", new TextEncoder().encode("not pdf"))).toBe(false);
+    expect(isSupportedFileBytes("b.docx", new Uint8Array([0x50, 0x4b, 0x03, 0x04]))).toBe(true);
+    expect(isSupportedFileBytes("b.docx", new TextEncoder().encode("not zip"))).toBe(false);
+    expect(isSupportedFileBytes("c.txt", new TextEncoder().encode("Salom"))).toBe(true);
+    expect(isSupportedFileBytes("c.txt", new Uint8Array([0x41, 0x00]))).toBe(false);
+  });
+
   it("downloadTelegramFile baytlarni qaytaradi", async () => {
     const fetchImpl = vi.fn(async () => new Response(new Uint8Array([1, 2, 3])));
     expect(await downloadTelegramFile("T", "p/f.pdf", fetchImpl as never)).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it("downloadTelegramFile content-length yoki stream hajmi maxBytes dan oshsa FileTooLargeError", async () => {
+    const byHeader = vi.fn(async () => new Response("x", { headers: { "content-length": "100" } }));
+    await expect(downloadTelegramFile("T", "p/f.pdf", byHeader as never, 10)).rejects.toBeInstanceOf(FileTooLargeError);
+
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(6));
+        controller.enqueue(new Uint8Array(6));
+        controller.close();
+      },
+    });
+    const byStream = vi.fn(async () => new Response(stream));
+    await expect(downloadTelegramFile("T", "p/f.pdf", byStream as never, 10)).rejects.toBeInstanceOf(FileTooLargeError);
   });
 
   it("HTTP xatosi yoki tarmoq xatosi — tokensiz FileDownloadError", async () => {

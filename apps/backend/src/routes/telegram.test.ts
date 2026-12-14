@@ -17,7 +17,7 @@ function setup(submitResult: Promise<void> | null = Promise.resolve()) {
   } as unknown as AppDeps["services"];
   const app = createApp({
     logger: silentLogger,
-    internalApiKey: "internal-key-1234567890",
+    authTokenSecret: "auth-token-secret-1234567890",
     maxUploadBytes: 1024,
     exposeErrorDetails: false,
     rateLimiter: createRateLimiter({ windowMs: 60_000, max: 1 }),
@@ -70,7 +70,7 @@ describe("POST /telegram/webhook", () => {
   it("bot sozlanmagan bo'lsa route yo'q — 404", async () => {
     const app = createApp({
       logger: silentLogger,
-      internalApiKey: "internal-key-1234567890",
+      authTokenSecret: "auth-token-secret-1234567890",
       maxUploadBytes: 1024,
       exposeErrorDetails: false,
       rateLimiter: createRateLimiter({ windowMs: 60_000, max: 1 }),

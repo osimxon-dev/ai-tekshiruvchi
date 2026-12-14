@@ -47,6 +47,9 @@ export function buildContainer(env: Env, logger: Logger = createLogger(env.LOG_L
 
   const search = createSearchService({ chunks, embeddings, defaultLimit: env.SEARCH_TOP_K });
   const maxUploadBytes = env.MAX_UPLOAD_MB * 1024 * 1024;
+  const connectSecret = env.CONNECT_CODE_SECRET ?? env.INTERNAL_API_KEY;
+  const authTokenSecret = env.AUTH_TOKEN_SECRET ?? connectSecret;
+  const connect = createConnectService({ codes: createConnectCodeRepository(db), hashSecret: connectSecret });
   const services = {
     users: createUserService(users),
     indexing: createIndexingService({
@@ -56,14 +59,16 @@ export function buildContainer(env: Env, logger: Logger = createLogger(env.LOG_L
       embeddings,
       logger,
       chunkOptions: { chunkSizeTokens: env.CHUNK_SIZE_TOKENS, overlapTokens: env.CHUNK_OVERLAP_TOKENS },
+      maxUploadBytes,
     }),
     documents: createDocumentService({ documents, storage, logger }),
     answers: createAnswerService({ search, chat, logger, minSimilarity: env.MIN_SIMILARITY }),
+    connect,
   };
 
   return {
     logger,
-    internalApiKey: env.INTERNAL_API_KEY,
+    authTokenSecret,
     maxUploadBytes,
     exposeErrorDetails: env.NODE_ENV !== "production",
     rateLimiter: createRateLimiter({ windowMs: env.RATE_LIMIT_WINDOW_MS, max: env.RATE_LIMIT_MAX }),
@@ -72,7 +77,6 @@ export function buildContainer(env: Env, logger: Logger = createLogger(env.LOG_L
       ...services,
       selection: createSelectionService({ users, documents }),
       history: createHistoryService(createChatHistoryRepository(db)),
-      connect: createConnectService({ codes: createConnectCodeRepository(db), hashSecret: env.INTERNAL_API_KEY }),
     }),
   };
 }
