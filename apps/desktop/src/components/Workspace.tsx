@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { errorMessage } from "../lib/api";
 import { api } from "../lib/client";
 import { isSupportedFile, keepSelection } from "../lib/documents";
+import { ChatPanel } from "./ChatPanel";
 import { DocumentPanel } from "./DocumentPanel";
 
 export function Workspace({ onDisconnect }: { onDisconnect: () => void }) {
@@ -37,6 +38,8 @@ export function Workspace({ onDisconnect }: { onDisconnect: () => void }) {
     }
   }
 
+  const selected = documents?.find((d) => d.id === selectedId);
+
   useEffect(() => {
     void refresh();
   }, []);
@@ -53,7 +56,11 @@ export function Workspace({ onDisconnect }: { onDisconnect: () => void }) {
         onRefresh={() => void refresh()}
         onDisconnect={onDisconnect}
       />
-      <main className="flex min-w-0 flex-1 items-center justify-center text-sm text-slate-500">Chapdan hujjat tanlang.</main>
+      {selected ? (
+        <ChatPanel key={selected.id} document={selected} />
+      ) : (
+        <main className="flex min-w-0 flex-1 items-center justify-center text-sm text-slate-500">Chapdan hujjat tanlang.</main>
+      )}
     </div>
   );
 }
