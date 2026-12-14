@@ -1,0 +1,4 @@
+/target/
+/gen/
+# build.rs .env dagi VITE_API_URL dan yaratadi
+/capabilities/generated/
