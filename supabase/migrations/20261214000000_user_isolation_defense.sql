@@ -17,7 +17,6 @@ returns table (
 language sql
 stable
 set search_path = public, extensions
-set hnsw.iterative_scan = relaxed_order
 as $$
   select
     c.id,
