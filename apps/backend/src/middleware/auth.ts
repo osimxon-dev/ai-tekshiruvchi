@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
+import { verifyAuthToken } from "../lib/authToken";
 import { AppError } from "../lib/errors";
 import type { UserService } from "../services";
 import type { AppEnv } from "../types";
@@ -15,25 +16,27 @@ export function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(ab, bb);
 }
 
-export function parseTelegramId(raw: string | undefined): number {
-  if (!raw || !/^\d{1,15}$/.test(raw)) {
-    throw new AppError("UNAUTHORIZED", "x-telegram-id sarlavhasi yo'q yoki noto'g'ri.");
+/** Authorization: Bearer <token> sarlavhasidan tokenni ajratib oladi. */
+export function parseBearerToken(header: string | undefined): string {
+  if (!header) {
+    throw new AppError("UNAUTHORIZED", "Autorizatsiya tokeni ko'rsatilmagan.");
   }
-  return Number(raw);
+  const match = /^Bearer\s+(\S+)$/i.exec(header.trim());
+  if (!match?.[1]) {
+    throw new AppError("UNAUTHORIZED", "Autorizatsiya sarlavhasi noto'g'ri.");
+  }
+  return match[1];
 }
 
 /**
- * 1-bosqich autentifikatsiyasi: ishonchli mijoz (bot) ichki kalit + Telegram ID yuboradi.
- * Desktop uchun bir martalik kod orqali token 3-bosqichda qo'shiladi.
+ * Server tomonidan berilgan Bearer tokenni tekshiradi va foydalanuvchini bazadan oladi.
+ * Mijoz yuborgan x-telegram-id yoki user_id ga ishonilmaydi.
  */
-export function auth(internalApiKey: string, users: UserService): MiddlewareHandler<AppEnv> {
+export function auth(tokenSecret: string, users: UserService): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    const key = c.req.header("x-api-key");
-    if (!key || !safeEqual(key, internalApiKey)) {
-      throw new AppError("UNAUTHORIZED", "API kaliti noto'g'ri yoki ko'rsatilmagan.");
-    }
-    const telegramId = parseTelegramId(c.req.header("x-telegram-id"));
-    c.set("user", await users.ensureTelegramUser(telegramId));
+    const token = parseBearerToken(c.req.header("authorization"));
+    const userId = verifyAuthToken(token, tokenSecret);
+    c.set("user", await users.getById(userId));
     await next();
   };
 }

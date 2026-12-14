@@ -4,13 +4,13 @@ import { createBotServices, type BotServiceDeps } from "./botServices";
 
 function deps(): BotServiceDeps {
   return {
-    users: { ensureTelegramUser: vi.fn(async () => USER) },
+    users: { ensureTelegramUser: vi.fn(async () => USER), getById: vi.fn(async () => USER) },
     indexing: { indexDocument: vi.fn(async () => makeDocument({ status: "ready", chunkCount: 3 })) },
     documents: { list: vi.fn(async () => []), remove: vi.fn(async () => undefined) },
     answers: { ask: vi.fn(async () => ({ found: false, answer: "x", sources: [] })) },
     selection: { getSelected: vi.fn(async () => null), select: vi.fn(async () => undefined) },
     history: { recordExchange: vi.fn(async () => undefined), clear: vi.fn(async () => undefined) },
-    connect: { createCode: vi.fn(async () => ({ code: "123456", expiresAt: new Date(0) })) },
+    connect: { createCode: vi.fn(async () => ({ code: "123456", expiresAt: new Date(0) })), redeemCode: vi.fn(async () => USER.id) },
   };
 }
 

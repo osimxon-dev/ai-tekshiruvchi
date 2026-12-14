@@ -7,6 +7,7 @@ const MAX_ATTEMPTS = 5;
 
 export interface ConnectService {
   createCode(userId: string): Promise<{ code: string; expiresAt: Date }>;
+  redeemCode(code: string): Promise<string | null>;
 }
 
 export interface ConnectDeps {
@@ -38,6 +39,9 @@ export function createConnectService(deps: ConnectDeps): ConnectService {
         if (result === "ok") return { code, expiresAt };
       }
       throw new AppError("INTERNAL_ERROR", "Kod yaratib bo'lmadi. Birozdan so'ng qayta urinib ko'ring.");
+    },
+    async redeemCode(code) {
+      return deps.codes.redeem(hashConnectCode(code, deps.hashSecret));
     },
   };
 }

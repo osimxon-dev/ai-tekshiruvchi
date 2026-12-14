@@ -39,6 +39,7 @@ export function makeChunk(overrides: Partial<MatchedChunk> = {}): MatchedChunk {
 export function fakeUserRepo(): UserRepository {
   return {
     upsertByTelegramId: vi.fn(async (telegramId: number) => ({ ...USER, telegramId })),
+    findById: vi.fn(async (id: string) => (id === USER.id ? USER : null)),
     getSelectedDocumentId: vi.fn(async () => null as string | null),
     setSelectedDocumentId: vi.fn(async () => undefined),
   };

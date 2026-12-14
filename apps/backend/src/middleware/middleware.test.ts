@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRateLimiter } from "./rateLimit";
-import { parseTelegramId, safeEqual } from "./auth";
+import { parseBearerToken, safeEqual } from "./auth";
 
 describe("safeEqual", () => {
   it("bir xil satrlar uchun true, farqli/uzunligi boshqa uchun false", () => {
@@ -10,12 +10,13 @@ describe("safeEqual", () => {
   });
 });
 
-describe("parseTelegramId", () => {
-  it("raqamli ID ni o'qiydi", () => {
-    expect(parseTelegramId("123456789")).toBe(123456789);
+describe("parseBearerToken", () => {
+  it("Bearer tokenni ajratib oladi", () => {
+    expect(parseBearerToken("Bearer tok123")).toBe("tok123");
+    expect(parseBearerToken("bearer  tok123 ")).toBe("tok123");
   });
-  it.each([undefined, "", "abc", "-1", "12.5", "1".repeat(16)])("noto'g'ri qiymat: %s", (raw) => {
-    expect(() => parseTelegramId(raw)).toThrow(/x-telegram-id/);
+  it.each([undefined, "", "Basic abc", "Bearer ", "Bearer a b"])("noto'g'ri qiymat: %s", (raw) => {
+    expect(() => parseBearerToken(raw)).toThrow(/Autorizatsiya/);
   });
 });
 

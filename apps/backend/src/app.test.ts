@@ -1,16 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
 import { createApp, type AppDeps } from "./app";
+import { signAuthToken } from "./lib/authToken";
 import { AppError } from "./lib/errors";
 import { silentLogger } from "./lib/logger";
 import { createRateLimiter } from "./middleware";
 import { makeDocument, USER } from "./test/fakes";
 
-const API_KEY = "test-internal-key-123456";
-const headers = { "x-api-key": API_KEY, "x-telegram-id": "42" };
+const TOKEN_SECRET = "test-auth-token-secret-123456";
+const bearer = (userId = USER.id) => ({ authorization: `Bearer ${signAuthToken(userId, TOKEN_SECRET)}` });
+const headers = bearer();
 
 function setup(overrides: Partial<AppDeps["services"]> = {}, rateMax = 100) {
   const services: AppDeps["services"] = {
-    users: { ensureTelegramUser: vi.fn(async () => USER) },
+    users: {
+      ensureTelegramUser: vi.fn(async () => USER),
+      getById: vi.fn(async (id: string) => {
+        if (id !== USER.id) throw new AppError("UNAUTHORIZED", "Foydalanuvchi topilmadi.");
+        return USER;
+      }),
+    },
     indexing: { indexDocument: vi.fn(async () => makeDocument({ status: "ready", chunkCount: 3 })) },
     documents: { list: vi.fn(async () => []), remove: vi.fn(async () => undefined) },
     answers: {
@@ -20,11 +28,15 @@ function setup(overrides: Partial<AppDeps["services"]> = {}, rateMax = 100) {
         sources: [{ documentId: "d", documentName: "qoidalar.pdf", page: 2, chunkIndex: 0, snippet: "…", similarity: 0.8 }],
       })),
     },
+    connect: {
+      createCode: vi.fn(async () => ({ code: "123456", expiresAt: new Date(Date.now() + 60_000) })),
+      redeemCode: vi.fn(async (code: string) => (code === "123456" ? USER.id : null)),
+    },
     ...overrides,
   };
   const app = createApp({
     logger: silentLogger,
-    internalApiKey: API_KEY,
+    authTokenSecret: TOKEN_SECRET,
     maxUploadBytes: 1024,
     exposeErrorDetails: false,
     rateLimiter: createRateLimiter({ windowMs: 60_000, max: rateMax }),
@@ -45,14 +57,40 @@ describe("GET /health", () => {
 });
 
 describe("auth", () => {
-  it("API kalitsiz — 401", async () => {
+  it("Bearer tokensiz — 401", async () => {
     const res = await chat(setup().app, { question: "Savol?" }, {});
     expect(res.status).toBe(401);
     expect(await res.json()).toMatchObject({ error: { code: "UNAUTHORIZED" } });
   });
-  it("Telegram ID siz — 401", async () => {
-    const res = await chat(setup().app, { question: "Savol?" }, { "x-api-key": API_KEY });
+  it("x-api-key + x-telegram-id bilan kirish rad etiladi — 401", async () => {
+    const res = await chat(setup().app, { question: "Savol?" }, { "x-api-key": "any-key", "x-telegram-id": "42" });
     expect(res.status).toBe(401);
+  });
+  it("noto'g'ri Bearer token — 401", async () => {
+    const res = await chat(setup().app, { question: "Savol?" }, { authorization: "Bearer invalid.token.here" });
+    expect(res.status).toBe(401);
+  });
+  it("POST /api/auth/connect to'g'ri kod uchun Bearer token qaytaradi, noto'g'risi — 401", async () => {
+    const { app } = setup();
+    const ok = await app.request("/api/auth/connect", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: "123456" }),
+    });
+    expect(ok.status).toBe(200);
+    const body = (await ok.json()) as { token: string; tokenType: string; expiresIn: number };
+    expect(body.tokenType).toBe("Bearer");
+    expect(body.expiresIn).toBe(30 * 24 * 60 * 60);
+
+    const authed = await app.request("/api/documents", { headers: { authorization: `Bearer ${body.token}` } });
+    expect(authed.status).toBe(200);
+
+    const bad = await app.request("/api/auth/connect", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: "000000" }),
+    });
+    expect(bad.status).toBe(401);
   });
 });
 
