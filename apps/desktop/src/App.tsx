@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ConnectScreen } from "./components/ConnectScreen";
+import { Workspace } from "./components/Workspace";
 import { errorMessage } from "./lib/api";
 import { api, setOnSessionExpired, setToken, tokenStore } from "./lib/client";
 
@@ -41,11 +42,5 @@ export function App() {
 
   if (state.status === "loading") return <p className="p-6 text-sm text-slate-500">Yuklanmoqda…</p>;
   if (state.status === "signedOut") return <ConnectScreen notice={state.notice} onConnected={connected} />;
-  return (
-    <main className="p-6">
-      <button onClick={() => void disconnect()} className="text-sm text-slate-600 underline">
-        Chiqish
-      </button>
-    </main>
-  );
+  return <Workspace onDisconnect={() => void disconnect()} />;
 }

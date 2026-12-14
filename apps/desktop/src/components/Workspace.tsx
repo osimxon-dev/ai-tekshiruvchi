@@ -1,0 +1,59 @@
+import type { DocumentDto } from "@hujjat/shared";
+import { useEffect, useState } from "react";
+import { errorMessage } from "../lib/api";
+import { api } from "../lib/client";
+import { isSupportedFile, keepSelection } from "../lib/documents";
+import { DocumentPanel } from "./DocumentPanel";
+
+export function Workspace({ onDisconnect }: { onDisconnect: () => void }) {
+  const [documents, setDocuments] = useState<DocumentDto[] | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function refresh() {
+    setError(null);
+    try {
+      const list = await api.listDocuments();
+      setDocuments(list);
+      setSelectedId((id) => keepSelection(id, list));
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  async function upload(file: File) {
+    if (!isSupportedFile(file.name)) return setError("Faqat PDF, DOCX yoki TXT fayl yuklash mumkin.");
+    setUploading(file.name);
+    setError(null);
+    try {
+      const doc = await api.uploadDocument(file);
+      setDocuments((list) => [doc, ...(list ?? []).filter((d) => d.id !== doc.id)]);
+      setSelectedId(doc.id);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setUploading(null);
+    }
+  }
+
+  useEffect(() => {
+    void refresh();
+  }, []);
+
+  return (
+    <div className="flex h-full">
+      <DocumentPanel
+        documents={documents}
+        selectedId={selectedId}
+        uploading={uploading}
+        error={error}
+        onSelect={setSelectedId}
+        onUpload={(file) => void upload(file)}
+        onRefresh={() => void refresh()}
+        onDisconnect={onDisconnect}
+      />
+      <main className="flex min-w-0 flex-1 items-center justify-center text-sm text-slate-500">Chapdan hujjat tanlang.</main>
+    </div>
+  );
+}
