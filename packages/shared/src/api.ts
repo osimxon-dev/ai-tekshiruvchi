@@ -42,3 +42,17 @@ export interface DocumentDto {
 export interface ApiError {
   error: { code: string; message: string; details?: unknown };
 }
+
+/** POST /api/auth/connect so'rov tanasi: botdagi /connect bergan 6 xonali kod. */
+export const connectRequestSchema = z.object({
+  code: z.string({ error: "Kod kiritilmagan" }).trim().regex(/^\d{6}$/, "Kod 6 ta raqamdan iborat bo'lishi kerak"),
+});
+export type ConnectRequest = z.infer<typeof connectRequestSchema>;
+
+export interface ConnectResponse {
+  /** Keyingi so'rovlarda `Authorization: Bearer <token>`. */
+  token: string;
+  tokenType: "Bearer";
+  /** Token necha soniya amal qiladi. */
+  expiresIn: number;
+}

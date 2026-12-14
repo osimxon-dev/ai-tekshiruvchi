@@ -33,7 +33,11 @@ fn main() {
     );
     let dir = Path::new("capabilities/generated");
     fs::create_dir_all(dir).expect("capabilities/generated yaratilmadi");
-    fs::write(dir.join("backend-http.json"), capability).expect("capability yozilmadi");
+    let file = dir.join("backend-http.json");
+    // O'zgarmagan bo'lsa yozilmaydi, aks holda `tauri dev` kuzatuvchisi cheksiz qayta quradi
+    if fs::read_to_string(&file).ok().as_deref() != Some(capability.as_str()) {
+        fs::write(&file, capability).expect("capability yozilmadi");
+    }
 
     tauri_build::build()
 }
