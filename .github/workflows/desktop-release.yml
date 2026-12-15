@@ -1,0 +1,66 @@
+name: Desktop release
+
+# Tag qo'yilganda (masalan desktop-v0.2.0) Linux, Windows va macOS paketlarini
+# quradi va GitHub Release'ga draft sifatida yuklaydi. Draft'ni o'zingiz tekshirib publish qilasiz.
+on:
+  push:
+    tags:
+      - "desktop-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-22.04
+            label: linux
+          - platform: windows-latest
+            label: windows
+          - platform: macos-latest
+            label: macos
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.25.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Linux kutubxonalari
+        if: matrix.label == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - name: O'rnatish
+        run: pnpm install --frozen-lockfile
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Backend manzili ochiq, maxfiy emas. Build vaqtida ilovaga yoziladi.
+          VITE_API_URL: https://ai-tekshiruvchi.onrender.com
+        with:
+          projectPath: apps/desktop
+          tauriScript: pnpm tauri
+          tagName: ${{ github.ref_name }}
+          releaseName: "Hujjat Yordamchi desktop ${{ github.ref_name }}"
+          releaseBody: "Linux (.deb), Windows (.msi/.exe) va macOS (.dmg) paketlari. O'rnatish qo'llanmasi: README."
+          releaseDraft: true
+          prerelease: false
