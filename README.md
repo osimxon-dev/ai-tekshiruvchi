@@ -35,7 +35,14 @@ Javob **faqat shu hujjatdan** olinadi va manbasi (hujjat nomi, sahifa) bilan ko'
 | `/connect` | Desktop ilovani ulash uchun 6 xonali kod (10 daqiqa amal qiladi) |
 
 ### Desktop ilova
-Desktop ilova Tauri + React bilan yozilgan, Linux'da `.deb` paket sifatida build qilinadi.
+Desktop ilova Tauri + React bilan yozilgan. Linux uchun tayyor `.deb` paket: [v0.1.0 relizi](https://github.com/osimxon-dev/ai-tekshiruvchi/releases/tag/v0.1.0).
+
+```bash
+# Yuklab olgan fayl joylashgan papkada:
+sudo apt install ./hujjat-yordamchi_0.1.0_amd64.deb
+```
+
+Linux'da WebKit 4.1 kerak (`libwebkit2gtk-4.1`). O'rnatgach, menyudan **Hujjat Yordamchi** ni oching.
 
 1. Botda `/connect` yuboring va chiqqan 6 xonali kodni oling.
 2. Ilovani oching va kodni kiriting. Ilova tokenni o'zi saqlaydi.
