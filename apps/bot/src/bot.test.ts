@@ -197,6 +197,16 @@ describe("fayl yuborish", () => {
     expect(edit.text).toContain("tayyor: 3 sahifa");
   });
 
+  it("faylga yozilgan izoh — shu hujjat bo'yicha savol", async () => {
+    const t = setupBot();
+    await t.sendMessage({ document: { file_id: "F1", file_name: "a.pdf", file_size: 10 }, caption: "Muddati qachon?" });
+    expect(t.services.ask).toHaveBeenCalledWith(USER_ID, "Muddati qachon?", [DOC_ID]);
+
+    t.services.indexDocument.mockRejectedValue(Object.assign(new Error("Buzilgan"), { code: "UNSUPPORTED_FILE" }));
+    await t.sendMessage({ document: { file_id: "F1", file_name: "a.pdf", file_size: 10 }, caption: "Muddati qachon?" });
+    expect(t.services.ask).toHaveBeenCalledOnce();
+  });
+
   it("qo'llab-quvvatlanmaydigan format — indekslanmaydi", async () => {
     const t = setupBot();
     await t.sendDocument({ file_name: "rasm.png", file_size: 10 });

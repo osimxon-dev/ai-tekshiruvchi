@@ -125,9 +125,9 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     }
   }
 
-  async function answerQuestion(ctx: BotContext, question: string): Promise<void> {
-    const selected = await services.getSelectedDocument(ctx.appUser.id);
-    await sendAnswer(ctx, question, await services.ask(ctx.appUser.id, question, selected ? [selected.id] : undefined));
+  async function answerQuestion(ctx: BotContext, question: string, documentId?: string): Promise<void> {
+    const id = documentId ?? (await services.getSelectedDocument(ctx.appUser.id))?.id;
+    await sendAnswer(ctx, question, await services.ask(ctx.appUser.id, question, id ? [id] : undefined));
   }
 
   async function sendDocList(ctx: BotContext, edit = false): Promise<void> {
@@ -172,6 +172,7 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     const status = await ctx.reply(TEXT.indexing(name), HTML);
     const edit = (text: string, reply_markup?: InlineKeyboard) =>
       safeEdit(() => ctx.api.editMessageText(ctx.chat.id, status.message_id, text, { ...HTML, reply_markup }));
+    let documentId: string;
     try {
       const bytes = await download(ctx, doc.file_id);
       if (!isSupportedFileBytes(name, bytes)) {
@@ -182,10 +183,14 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
       // Eski tanlov qolsa, yangi hujjat qidiruvdan chetda qolardi.
       await services.selectDocument(ctx.appUser.id, null);
       await edit(TEXT.indexed(indexed), new InlineKeyboard().text("📄 Qisqacha mazmuni", `sum:${indexed.id}`));
+      documentId = indexed.id;
     } catch (err) {
       logger.warn("bot: indexing failed", { code: errorCode(err) });
       await edit(TEXT.indexFailed(userMessageFor(err)));
+      return;
     }
+    const question = ctx.message.caption?.trim();
+    if (question) await withTyping(ctx, () => answerQuestion(ctx, question, documentId));
   });
 
   bot.callbackQuery(new RegExp(`^sel:(${UUID})$`), async (ctx) => {
