@@ -4,15 +4,16 @@ export interface Throttle {
 }
 
 /** Foydalanuvchi bo'yicha fixed-window limit (Gemini chaqiruvlari pullik). */
-export function createThrottle(opts: { windowMs: number; max: number; now?: () => number }): Throttle {
+export function createThrottle(opts: { windowMs: number; max: number; now?: () => number; maxKeys?: number }): Throttle {
   const now = opts.now ?? Date.now;
+  const maxKeys = opts.maxKeys ?? 10_000;
   const buckets = new Map<string, { count: number; resetAt: number }>();
   return {
     hit(key) {
       const t = now();
       const b = buckets.get(key);
       if (!b || b.resetAt <= t) {
-        if (buckets.size > 10_000) buckets.clear();
+        if (buckets.size >= maxKeys) for (const [k, old] of buckets) if (old.resetAt <= t) buckets.delete(k);
         buckets.set(key, { count: 1, resetAt: t + opts.windowMs });
         return null;
       }

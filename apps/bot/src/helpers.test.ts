@@ -109,4 +109,15 @@ describe("throttle", () => {
     t = 1000;
     expect(th.hit("u")).toBeNull();
   });
+
+  it("joy to'lganda faqat muddati o'tganlar o'chadi, faol limitlar saqlanadi", () => {
+    let t = 0;
+    const th = createThrottle({ windowMs: 1000, max: 1, now: () => t, maxKeys: 2 });
+    th.hit("eski");
+    t = 500;
+    th.hit("faol");
+    t = 1000;
+    th.hit("yangi");
+    expect(th.hit("faol")).toBe(1);
+  });
 });
