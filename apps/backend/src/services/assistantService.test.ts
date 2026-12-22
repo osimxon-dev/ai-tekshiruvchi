@@ -42,7 +42,7 @@ describe("davom savoli", () => {
   const ask = (q: string) => ({ userId: USER.id, question: q });
 
   it("suhbat bo'lsa hujjatdan to'liq savol qidiriladi, umumiy javobga esa asl savol boradi", async () => {
-    const { answers, chat, service } = setup({ question: "Kasallik ta'tili necha kun?" });
+    const { answers, chat, service } = setup({ isFollowUp: true, question: "Kasallik ta'tili necha kun?" });
     await service.ask(ask("Kasallikniki-chi?"));
     expect(answers.ask).toHaveBeenCalledWith(ask("Kasallik ta'tili necha kun?"));
     expect(chat.generateText).toHaveBeenCalledWith(expect.objectContaining({ prompt: "Kasallikniki-chi?" }));
@@ -55,6 +55,12 @@ describe("davom savoli", () => {
     const long = setup({});
     await long.service.ask(ask("uzun savol ".repeat(10)));
     expect(long.chat.generateJson).not.toHaveBeenCalled();
+  });
+
+  it("davom savoli bo'lmasa model qaytargan matn ishlatilmaydi", async () => {
+    const { answers, service } = setup({ isFollowUp: false, question: "Yillik ta'til necha kun?" });
+    await service.ask(ask("Rahmat!"));
+    expect(answers.ask).toHaveBeenCalledWith(ask("Rahmat!"));
   });
 
   it("qayta yozish ishlamasa asl savol qidiriladi", async () => {

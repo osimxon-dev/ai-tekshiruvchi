@@ -27,7 +27,7 @@ export interface AssistantService {
 /** Bundan uzun savol odatda o'zi tushunarli bo'ladi: qayta yozishga Gemini chaqiruvi sarflanmaydi. */
 const FOLLOW_UP_MAX_CHARS = 80;
 
-const rewriteSchema = z.object({ question: z.string().trim().min(2).max(2000) });
+const rewriteSchema = z.object({ isFollowUp: z.boolean(), question: z.string().trim().min(2).max(2000) });
 const transcriptSchema = z.object({ hasSpeech: z.boolean(), text: z.string() });
 
 export function createAssistantService(deps: {
@@ -57,7 +57,7 @@ export function createAssistantService(deps: {
         schema: REWRITE_RESPONSE_SCHEMA,
       })
       .then(rewriteSchema.safeParse, () => null); // yordamchi qadam: ishlamasa asl savol bilan davom etamiz
-    return parsed?.success ? parsed.data.question : question;
+    return parsed?.success && parsed.data.isFollowUp ? parsed.data.question : question;
   };
 
   return {

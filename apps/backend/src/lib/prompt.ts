@@ -25,14 +25,19 @@ export function buildAssistantSystemPrompt(now: Date): string {
 export function buildRewriteSystemPrompt(script: Script): string {
   return `Foydalanuvchining oxirgi xabarini hujjatlardan qidirish uchun mustaqil savolga aylantir.
 Oldingi suhbatga ishora qilsa ("u-chi?", "nega?", "ikkinchisi"), nima haqida ekanini suhbatdan olib, savolga qo'sh.
-Xabar o'zi tushunarli yoki yangi mavzuda bo'lsa, uni o'zgartirmay qaytar. Tilni saqla. Savolga javob berma.
+Avval isFollowUp ni aniqla: true — faqat xabar suhbatsiz tushunarsiz savol bo'lsa. Salom, rahmat, tasdiq, fikr, yangi mavzu yoki o'zi tushunarli savol — false.
+isFollowUp=false bo'lsa, xabarni o'zgartirmay qaytar. Tilni saqla. Savolga javob berma.
 Savolni ${SCRIPT_NAMES[script]} yozuvida yoz, suhbat boshqa yozuvda bo'lsa ham.`;
 }
 
 export const REWRITE_RESPONSE_SCHEMA = {
   type: "OBJECT",
-  properties: { question: { type: "STRING", description: "Mustaqil savol" } },
-  required: ["question"],
+  properties: {
+    isFollowUp: { type: "BOOLEAN", description: "Xabar suhbatsiz tushunarsiz savolmi" },
+    question: { type: "STRING", description: "Mustaqil savol" },
+  },
+  required: ["isFollowUp", "question"],
+  propertyOrdering: ["isFollowUp", "question"],
 } as const;
 
 export const TRANSCRIBE_SYSTEM_PROMPT = `Audiodagi nutqni so'zma-so'z matnga aylantir. O'zbekcha nutqni lotin yozuvida, boshqa tilni o'z yozuvida yoz.
