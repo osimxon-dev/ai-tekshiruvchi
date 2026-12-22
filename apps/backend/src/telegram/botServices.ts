@@ -1,7 +1,7 @@
 import type { BotServices } from "@hujjat/bot";
 import {
   toDocumentDto,
-  type AnswerService,
+  type AssistantService,
   type ConnectService,
   type DocumentService,
   type HistoryService,
@@ -14,7 +14,7 @@ export interface BotServiceDeps {
   users: UserService;
   indexing: IndexingService;
   documents: DocumentService;
-  answers: AnswerService;
+  assistant: AssistantService;
   selection: SelectionService;
   history: HistoryService;
   connect: ConnectService;
@@ -32,7 +32,7 @@ export function createBotServices(d: BotServiceDeps): BotServices {
     deleteDocument: (userId, id) => d.documents.remove(userId, id),
     getSelectedDocument: (userId) => d.selection.getSelected(userId),
     selectDocument: (userId, id) => d.selection.select(userId, id),
-    ask: (userId, question, documentIds) => d.answers.ask({ userId, question, documentIds }),
+    ask: (userId, question, documentIds) => d.assistant.ask({ userId, question, documentIds }),
     recordExchange: (userId, q, res) => d.history.recordExchange(userId, q, res),
     clearHistory: (userId) => d.history.clear(userId),
     createConnectCode: (userId) => d.connect.createCode(userId),

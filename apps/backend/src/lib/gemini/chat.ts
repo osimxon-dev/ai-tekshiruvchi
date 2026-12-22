@@ -1,15 +1,19 @@
 import { AppError } from "../errors";
 import { geminiPost, type GeminiHttpOptions } from "./http";
 
-export interface JsonGenerationRequest {
+export interface TextGenerationRequest {
   system: string;
   prompt: string;
+}
+
+export interface JsonGenerationRequest extends TextGenerationRequest {
   /** Gemini responseSchema (OpenAPI subset). */
   schema: Record<string, unknown>;
 }
 
 export interface ChatClient {
   generateJson(req: JsonGenerationRequest): Promise<unknown>;
+  generateText(req: TextGenerationRequest): Promise<string>;
 }
 
 export interface GeminiChatOptions extends GeminiHttpOptions {
@@ -47,22 +51,24 @@ export function parseJsonText(text: string): unknown {
 }
 
 export function createGeminiChatClient(opts: GeminiChatOptions): ChatClient {
-  return {
-    async generateJson({ system, prompt, schema }) {
-      const res = await geminiPost<GenerateContentResponse>(
-        `models/${opts.model}:generateContent`,
-        {
-          systemInstruction: { parts: [{ text: system }] },
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseSchema: schema,
-            ...(opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
-          },
+  const generate = async ({ system, prompt }: TextGenerationRequest, config: Record<string, unknown> = {}) => {
+    const res = await geminiPost<GenerateContentResponse>(
+      `models/${opts.model}:generateContent`,
+      {
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: {
+          ...config,
+          ...(opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
         },
-        opts,
-      );
-      return parseJsonText(extractResponseText(res));
-    },
+      },
+      opts,
+    );
+    return extractResponseText(res);
+  };
+  return {
+    generateText: (req) => generate(req),
+    generateJson: async (req) =>
+      parseJsonText(await generate(req, { responseMimeType: "application/json", responseSchema: req.schema })),
   };
 }

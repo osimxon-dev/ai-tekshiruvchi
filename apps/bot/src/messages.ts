@@ -12,14 +12,14 @@ export function truncate(text: string, max: number): string {
 
 export const TEXT = {
   start: [
-    "<b>Assalomu alaykum! Men hujjatlar bo'yicha yordamchiman.</b>",
+    "<b>Assalomu alaykum! Men AI yordamchiman.</b>",
     "",
-    "1. PDF, DOCX yoki TXT fayl yuboring — men uni o'qib, indekslayman.",
-    "2. Savolingizni lotin yoki kirill yozuvida yozing.",
-    "3. Javobni faqat hujjatdan topaman va manbasini (sahifa) ko'rsataman. Hujjatda bo'lmasa, \"topilmadi\" deyman.",
+    "• Istalgan savolni yozing: tushuntiraman, matn yozaman, tarjima qilaman.",
+    "• PDF, DOCX yoki TXT fayl yuboring — savollaringizga barcha hujjatlaringizdan javob qidiraman.",
+    "• 📎 Manba ko'rsatilgan javob hujjatdan olingan. Manbasiz javob — umumiy bilimdan, unda xato bo'lishi mumkin.",
     "",
     "<b>Buyruqlar:</b>",
-    "/docs — hujjatlar ro'yxati: tanlash va o'chirish",
+    "/docs — hujjatlar: bittasini tanlash yoki o'chirish",
     "/clear — suhbatni tozalash",
     "/connect — desktop ilovani ulash uchun kod",
     "/help — shu qo'llanma",
@@ -28,17 +28,15 @@ export const TEXT = {
   fileTooLarge: (mb: number) => `Fayl juda katta. Hajmi ${mb} MB dan oshmasligi kerak.`,
   indexing: (name: string) => `⏳ «${escapeHtml(name)}» qabul qilindi. O'qib, indekslayapman…`,
   indexed: (doc: DocumentDto) =>
-    `✅ «${escapeHtml(doc.name)}» tayyor${doc.pageCount ? `: ${doc.pageCount} sahifa` : ""}.\nU tanlandi — endi savolingizni yozing.`,
+    `✅ «${escapeHtml(doc.name)}» tayyor${doc.pageCount ? `: ${doc.pageCount} sahifa` : ""}.\nEndi savolingizni yozing — barcha hujjatlaringizdan qidiraman.`,
   indexFailed: (reason: string) => `❌ Hujjatni indekslab bo'lmadi: ${escapeHtml(reason)}`,
   noDocuments: "Sizda hali hujjat yo'q. Boshlash uchun PDF, DOCX yoki TXT fayl yuboring.",
-  docsHeader: "<b>Hujjatlaringiz</b> (✅ — tanlangan). Tanlash uchun nomini bosing:",
-  selectFirst: "Avval /docs orqali savol beriladigan hujjatni tanlang.",
-  selected: (name: string) => `✅ Tanlandi: «${escapeHtml(name)}». Endi savol bering.`,
+  docsHeader: "<b>Hujjatlaringiz</b> \nFaqat bittasidan qidirish uchun nomini bosing (✅), yana bossangiz bekor bo'ladi. ✅ bo'lmasa, barchasidan qidiraman.",
   confirmDelete: (name: string) => `«${escapeHtml(name)}» hujjatini o'chiraymi? Bu amalni qaytarib bo'lmaydi.`,
   deleted: "🗑 Hujjat o'chirildi.",
   cancelled: "Bekor qilindi.",
   documentGone: "Bu hujjat topilmadi (o'chirilgan bo'lishi mumkin). /docs ni qayta oching.",
-  cleared: "🧹 Suhbat tozalandi. Hujjat tanlovi ham bekor qilindi — /docs orqali qayta tanlang.",
+  cleared: "🧹 Suhbat tozalandi. Endi barcha hujjatlardan qidiraman.",
   connectCode: (code: string) =>
     `🔑 Desktop ilovada shu kodni kiriting:\n\n<code>${code}</code>\n\nKod 10 daqiqa amal qiladi va faqat bir marta ishlatiladi. Uni hech kimga bermang.`,
   unknownCommand: "Bunday buyruq yo'q. /help ni bosing.",
@@ -51,12 +49,27 @@ function sourceLabel(s: SourceRef): string {
   return s.page === null ? `«${escapeHtml(s.documentName)}»` : `«${escapeHtml(s.documentName)}», ${s.page}-sahifa`;
 }
 
-/** Javob + manbalar (bir xil sahifa bir marta ko'rsatiladi). */
-export function formatAnswer(res: ChatResponse): string {
-  const answer = escapeHtml(truncate(res.answer, MAX_MESSAGE_LENGTH - 400));
-  if (!res.found || res.sources.length === 0) return answer;
+/** Uzun matnni bo'laklaydi: avval qator, keyin so'z chegarasidan. */
+export function splitText(text: string, max: number): string[] {
+  const parts: string[] = [];
+  let rest = text;
+  while (rest.length > max) {
+    const newline = rest.lastIndexOf("\n", max);
+    const space = rest.lastIndexOf(" ", max);
+    const cut = newline > max / 2 ? newline : space > 0 ? space : max;
+    parts.push(rest.slice(0, cut));
+    rest = rest.slice(cut).trimStart();
+  }
+  return rest ? [...parts, rest] : parts;
+}
+
+/** Javob xabarlari + oxirgisida manbalar (bir xil sahifa bir marta ko'rsatiladi). */
+export function formatAnswer(res: ChatResponse): string[] {
+  const messages = splitText(res.answer.trim(), MAX_MESSAGE_LENGTH - 400).map(escapeHtml);
+  if (!res.found || res.sources.length === 0) return messages;
   const labels = [...new Set(res.sources.map(sourceLabel))];
-  return `${answer}\n\n📎 <b>Manba:</b> ${labels.join("; ")}`;
+  messages[messages.length - 1] += `\n\n📎 <b>Manba:</b> ${labels.join("; ")}`;
+  return messages;
 }
 
 export function formatDocumentLine(doc: DocumentDto, selected: boolean): string {

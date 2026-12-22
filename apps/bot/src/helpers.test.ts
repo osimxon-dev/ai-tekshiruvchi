@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { errorCode, userMessageFor } from "./errors";
 import { downloadTelegramFile, FileDownloadError, FileTooLargeError, isSupportedFileBytes, isSupportedFileName } from "./files";
-import { escapeHtml, formatAnswer, formatDocumentLine, TEXT, truncate } from "./messages";
+import { escapeHtml, formatAnswer, formatDocumentLine, splitText, TEXT, truncate } from "./messages";
 import { createThrottle } from "./throttle";
 import { makeDoc } from "./test/harness";
 
@@ -19,10 +19,17 @@ describe("messages", () => {
       answer: "Javob",
       sources: [{ documentId: "d", documentName: "eslatma.docx", page: null, chunkIndex: 0, snippet: "", similarity: 1 }],
     });
-    expect(text).toBe("Javob\n\n📎 <b>Manba:</b> «eslatma.docx»");
+    expect(text).toEqual(["Javob\n\n📎 <b>Manba:</b> «eslatma.docx»"]);
   });
-  it("formatAnswer: juda uzun javob Telegram chegarasidan oshmaydi", () => {
-    expect(formatAnswer({ found: false, answer: "x".repeat(10_000), sources: [] }).length).toBeLessThan(4096);
+  it("formatAnswer: juda uzun javob Telegram chegarasidan oshmaydigan bo'laklarga bo'linadi", () => {
+    const messages = formatAnswer({ found: false, answer: "x".repeat(10_000), sources: [] });
+    expect(messages.join("")).toHaveLength(10_000);
+    for (const m of messages) expect(m.length).toBeLessThan(4096);
+  });
+  it("splitText qator, keyin so'z chegarasidan bo'ladi", () => {
+    expect(splitText("bir ikki\nuch", 10)).toEqual(["bir ikki", "uch"]);
+    expect(splitText("bir ikki uch", 9)).toEqual(["bir ikki", "uch"]);
+    expect(splitText("qisqa", 10)).toEqual(["qisqa"]);
   });
   it("formatDocumentLine: holat belgilari", () => {
     expect(formatDocumentLine(makeDoc(), true)).toBe("✅ mehnat-qoidalari.pdf");

@@ -1,4 +1,5 @@
 export * from "./userService";
+export * from "./assistantService";
 export * from "./indexingService";
 export * from "./searchService";
 export * from "./answerService";

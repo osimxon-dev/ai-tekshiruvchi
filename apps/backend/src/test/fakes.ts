@@ -71,8 +71,8 @@ export function fakeEmbeddings(dim = 4): EmbeddingClient {
   };
 }
 
-export function fakeChat(response: unknown): ChatClient {
-  return { generateJson: vi.fn(async () => response) };
+export function fakeChat(response: unknown, text = ""): ChatClient {
+  return { generateJson: vi.fn(async () => response), generateText: vi.fn(async () => text) };
 }
 
 /** fetch o'rnini bosuvchi: navbatdagi javoblarni ketma-ket qaytaradi. */
