@@ -33,6 +33,8 @@ export function createBotServices(d: BotServiceDeps): BotServices {
     getSelectedDocument: (userId) => d.selection.getSelected(userId),
     selectDocument: (userId, id) => d.selection.select(userId, id),
     ask: (userId, question, documentIds) => d.assistant.ask({ userId, question, documentIds }),
+    askAboutImage: (userId, question, image) => d.assistant.askAboutImage(userId, question, image),
+    transcribe: (audio) => d.assistant.transcribe(audio),
     recordExchange: (userId, q, res) => d.history.recordExchange(userId, q, res),
     clearHistory: (userId) => d.history.clear(userId),
     createConnectCode: (userId) => d.connect.createCode(userId),

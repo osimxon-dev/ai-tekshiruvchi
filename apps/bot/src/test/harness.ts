@@ -30,6 +30,8 @@ export function fakeServices(): { [K in keyof BotServices]: ReturnType<typeof vi
     getSelectedDocument: vi.fn(async () => null as DocumentDto | null),
     selectDocument: vi.fn(async () => undefined),
     ask: vi.fn(async () => ({ found: false, answer: "Bu savolga javob hujjatda topilmadi.", sources: [] })),
+    askAboutImage: vi.fn(async () => ({ found: false, answer: "Rasmda mushuk bor.", sources: [] })),
+    transcribe: vi.fn(async () => "Poytaxt qaysi shahar?"),
     recordExchange: vi.fn(async () => undefined),
     clearHistory: vi.fn(async () => undefined),
     createConnectCode: vi.fn(async () => ({ code: "042137", expiresAt: new Date(0) })),
@@ -102,6 +104,8 @@ export function setupBot(
       },
     } as never);
   };
+  const sendMessage = (fields: Record<string, unknown>) =>
+    bot.handleUpdate({ update_id: updateId++, message: { ...base(), ...fields } } as never);
   const sendDocument = (document: Record<string, unknown>) =>
     bot.handleUpdate({ update_id: updateId++, message: { ...base(), document: { file_id: "F1", file_unique_id: "U1", ...document } } } as never);
   const sendCallback = (data: string) =>
@@ -113,5 +117,5 @@ export function setupBot(
   const sent = (method = "sendMessage") => calls.filter((c) => c.method === method);
   const lastText = () => String(calls.filter((c) => "text" in c.payload).at(-1)?.payload.text ?? "");
 
-  return { bot, services, logger, fetchImpl, calls, sendText, sendDocument, sendCallback, sent, lastText };
+  return { bot, services, logger, fetchImpl, calls, sendText, sendMessage, sendDocument, sendCallback, sent, lastText };
 }

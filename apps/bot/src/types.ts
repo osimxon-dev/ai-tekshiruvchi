@@ -6,10 +6,13 @@ export interface BotUser {
   unlimited: boolean;
 }
 
-export interface IncomingFile {
-  name: string;
+export interface MediaFile {
   mimeType: string;
   bytes: Uint8Array;
+}
+
+export interface IncomingFile extends MediaFile {
+  name: string;
 }
 
 /**
@@ -26,6 +29,9 @@ export interface BotServices {
   selectDocument(userId: string, documentId: string | null): Promise<void>;
   /** documentIds berilmasa — barcha hujjatlar; hujjatda bo'lmasa umumiy bilimdan javob (found=false). */
   ask(userId: string, question: string, documentIds?: string[]): Promise<ChatResponse>;
+  askAboutImage(userId: string, question: string, image: MediaFile): Promise<ChatResponse>;
+  /** Ovozli xabar matni; nutq bo'lmasa bo'sh satr. */
+  transcribe(audio: MediaFile): Promise<string>;
   recordExchange(userId: string, question: string, response: ChatResponse): Promise<void>;
   clearHistory(userId: string): Promise<void>;
   createConnectCode(userId: string): Promise<{ code: string; expiresAt: Date }>;

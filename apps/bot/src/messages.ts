@@ -16,6 +16,7 @@ export const TEXT = {
     "",
     "• Istalgan savolni yozing: tushuntiraman, matn yozaman, tarjima qilaman.",
     "• Suhbatning oxirgi xabarlarini eslab qolaman, davomini so'rayvering. Yangi mavzu uchun /clear.",
+    "• 🎤 Ovozli xabar yoki 🖼 rasm yuboring (rasmga savolingizni izoh qilib yozing).",
     "• PDF, DOCX yoki TXT fayl yuboring — savollaringizga barcha hujjatlaringizdan javob qidiraman.",
     "• 📎 Manba ko'rsatilgan javob hujjatdan olingan. Manbasiz javob — umumiy bilimdan, unda xato bo'lishi mumkin.",
     "",
@@ -41,6 +42,9 @@ export const TEXT = {
   connectCode: (code: string) =>
     `🔑 Desktop ilovada shu kodni kiriting:\n\n<code>${code}</code>\n\nKod 10 daqiqa amal qiladi va faqat bir marta ishlatiladi. Uni hech kimga bermang.`,
   unknownCommand: "Bunday buyruq yo'q. /help ni bosing.",
+  voiceTooLong: (min: number) => `Ovozli xabar ${min} daqiqadan oshmasligi kerak.`,
+  noSpeech: "Ovozli xabarda nutqni eshitmadim. Qayta yozib yuboring.",
+  heard: (text: string) => `🎤 <i>${escapeHtml(truncate(text, 1000))}</i>`,
   tooManyRequests: (sec: number) => `Juda tez-tez yozyapsiz. ${sec} soniyadan keyin qayta urinib ko'ring.`,
   genericError: "Kutilmagan xatolik yuz berdi. Birozdan so'ng qayta urinib ko'ring.",
   notReady: "Bu hujjat hali tayyor emas yoki indekslashda xato bo'lgan. Boshqasini tanlang yoki qayta yuklang.",
