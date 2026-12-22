@@ -77,6 +77,13 @@ describe("createGeminiChatClient", () => {
       }
     });
 
+    it("faqat oxirgi model qayta uriniladi", async () => {
+      const fetchImpl = queuedFetch(jsonResponse({}, 503), jsonResponse({}, 503), ok());
+      const client = createGeminiChatClient({ apiKey: "k", model: "a", fallbackModels: ["b"], maxRetries: 1, sleep: async () => {}, fetchImpl });
+      expect(await client.generateText(ask)).toBe("ok");
+      expect(fetchImpl.mock.calls.map((c) => /models\/(\w):/.exec(String(c[0]))![1])).toEqual(["a", "b", "b"]);
+    });
+
     it("hammasi band bo'lsa oxirgi xato, 400 da esa darhol xato qaytadi", async () => {
       await expect(make(queuedFetch(jsonResponse({}, 503), jsonResponse({}, 429))).generateText(ask)).rejects.toMatchObject({
         code: "UPSTREAM_BUSY",

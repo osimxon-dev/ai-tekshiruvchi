@@ -67,7 +67,11 @@ export function createAssistantService(deps: {
     askAboutImage: async (userId, question, image) => general(question, await deps.history.recent(userId), image),
     async summarize(userId, documentId) {
       const { name, text, truncated } = await deps.documents.getText(userId, documentId);
-      const answer = await deps.chat.generateText({ system: SUMMARY_SYSTEM_PROMPT, prompt: `<hujjat nomi="${name}">\n${text}\n</hujjat>` });
+      const answer = await deps.chat.generateText({
+        system: SUMMARY_SYSTEM_PROMPT,
+        prompt: `<hujjat nomi="${name}">\n${text}\n</hujjat>`,
+        timeoutMs: 60_000, // uzun hujjat
+      });
       const note = truncated ? "\n\nHujjat juda uzun, shuning uchun faqat boshi o'qildi." : "";
       return { found: false, answer: `📄 ${name}\n\n${answer.trim()}${note}`, sources: [] };
     },

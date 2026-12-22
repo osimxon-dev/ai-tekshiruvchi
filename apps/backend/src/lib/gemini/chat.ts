@@ -80,7 +80,12 @@ export function createGeminiChatClient(opts: GeminiChatOptions): ChatClient {
   const postWithFallback = async (body: unknown, timeoutMs = opts.timeoutMs): Promise<GenerateContentResponse> => {
     for (const [i, model] of models.entries()) {
       try {
-        return await geminiPost<GenerateContentResponse>(`models/${model}:generateContent`, body, { ...opts, timeoutMs });
+        return await geminiPost<GenerateContentResponse>(`models/${model}:generateContent`, body, {
+          ...opts,
+          timeoutMs,
+          // Zaxira bor ekan, band modelni qayta kutgandan ko'ra keyingisiga o'tish tezroq.
+          ...(i < models.length - 1 ? { maxRetries: 0 } : {}),
+        });
       } catch (err) {
         if (i === models.length - 1 || isBadRequest(err)) throw err;
         opts.logger?.warn("gemini: falling back", { from: model, to: models[i + 1], error: String(err) });
