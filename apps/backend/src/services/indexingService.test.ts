@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 import { AppError } from "../lib/errors";
 import { silentLogger } from "../lib/logger";
 import { DOC_ID, fakeChunkRepo, fakeDocumentRepo, fakeEmbeddings, fakeStorage, USER } from "../test/fakes";
@@ -35,6 +36,23 @@ describe("prepareDocument", () => {
   it("bo'sh fayl va matnsiz hujjatda EMPTY_DOCUMENT", async () => {
     await expect(prepareDocument(txt("a.txt", ""), chunkOptions)).rejects.toMatchObject({ code: "EMPTY_DOCUMENT" });
     await expect(prepareDocument(txt("a.txt", "   \n  "), chunkOptions)).rejects.toMatchObject({ code: "EMPTY_DOCUMENT" });
+  });
+
+  it("matnsiz PDF OCR dan o'tadi; matnli PDF uchun OCR chaqirilmaydi", async () => {
+    const pdf = async (text?: string) => {
+      const doc = await PDFDocument.create();
+      const page = doc.addPage();
+      if (text) page.drawText(text, { font: await doc.embedFont(StandardFonts.Helvetica) });
+      return { name: "skan.pdf", mimeType: "application/pdf", bytes: await doc.save() };
+    };
+    const ocr = { readPdf: vi.fn(async () => [{ page: 1, text: "Skandan matn" }]) };
+    expect(await prepareDocument(await pdf(), chunkOptions, ocr)).toEqual({
+      kind: "pdf",
+      pageCount: 1,
+      chunks: [{ index: 0, page: 1, content: "Skandan matn" }],
+    });
+    await prepareDocument(await pdf("Oddiy matn"), chunkOptions, ocr);
+    expect(ocr.readPdf).toHaveBeenCalledOnce();
   });
 
   it("qo'llab-quvvatlanmaydigan format", async () => {
