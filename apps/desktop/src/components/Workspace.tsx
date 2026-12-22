@@ -1,6 +1,7 @@
 import type { DocumentDto } from "@hujjat/shared";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type SetStateAction } from "react";
 import { errorMessage } from "../lib/api";
+import type { ChatMessage } from "../lib/chat";
 import { api } from "../lib/client";
 import { isSupportedFile, keepSelection } from "../lib/documents";
 import { ChatPanel } from "./ChatPanel";
@@ -11,6 +12,7 @@ export function Workspace({ onDisconnect }: { onDisconnect: () => void }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [chats, setChats] = useState<Record<string, ChatMessage[]>>({});
 
   async function refresh() {
     setError(null);
@@ -50,6 +52,11 @@ export function Workspace({ onDisconnect }: { onDisconnect: () => void }) {
   }
 
   const selected = documents?.find((d) => d.id === selectedId);
+  const chatKey = selected?.id ?? "all";
+
+  function setMessages(update: SetStateAction<ChatMessage[]>) {
+    setChats((all) => ({ ...all, [chatKey]: typeof update === "function" ? update(all[chatKey] ?? []) : update }));
+  }
 
   useEffect(() => {
     void refresh();
@@ -69,7 +76,7 @@ export function Workspace({ onDisconnect }: { onDisconnect: () => void }) {
         onDisconnect={onDisconnect}
       />
       {documents?.some((d) => d.status === "ready") ? (
-        <ChatPanel key={selected?.id ?? "all"} document={selected ?? null} />
+        <ChatPanel key={chatKey} document={selected ?? null} messages={chats[chatKey] ?? []} setMessages={setMessages} />
       ) : (
         <main className="flex min-w-0 flex-1 items-center justify-center text-sm text-slate-500">{documents === null ? "Yuklanmoqda…" : "Boshlash uchun chapdan hujjat yuklang."}</main>
       )}
