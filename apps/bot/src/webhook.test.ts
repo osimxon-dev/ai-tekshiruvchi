@@ -47,6 +47,20 @@ describe("createWebhookProcessor", () => {
     expect(log.slice(3)).toEqual(["end 1", "start 2", "end 2"]);
   });
 
+  it("idle() fondagi ish tugaguncha kutadi", async () => {
+    const bot = fakeBot();
+    let done = false;
+    bot.handleUpdate.mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+      done = true;
+      return undefined;
+    });
+    const p = createWebhookProcessor(bot as never, logger());
+    void p.submit({ update_id: 1 } as never);
+    await p.idle();
+    expect(done).toBe(true);
+  });
+
   it("xato fon jarayonini yiqitmaydi va logga (tafsilotsiz) yoziladi", async () => {
     const bot = fakeBot();
     bot.handleUpdate.mockRejectedValue(new Error("token 123:ABC ichida"));
