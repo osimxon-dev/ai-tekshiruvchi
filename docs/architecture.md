@@ -64,7 +64,8 @@ Supabase va Gemini o'rniga soxta (fake) obyektlar ishlatiladi. API kalitlarsiz t
   to'g'ridan-to'g'ri (bitta jarayonda) chaqiradi.
 - **Assistent:** `assistantService` avval yuqoridagi qat'iy hujjat javobini so'raydi (tanlangan hujjat yoki
   barchasi). Topilmasa, umumiy bilimdan manbasiz javob beradi (`found=false`) va oxirgi 10 ta
-  xabarni (`chat_messages`) hisobga oladi. Hujjat qidiruvi tarixni ko'rmaydi.
+  xabarni (`chat_messages`) hisobga oladi. Qisqa davom savoli
+  ("u-chi?") qidiruvdan oldin suhbat asosida to'liq savolga aylantiriladi. Tayyor hujjat bo'lmasa, qidiruv o'tkazilmaydi.
   Ovozli xabar avval Gemini'da matnga aylanadi, keyin oddiy savol kabi ketadi. Rasm hujjatlardan qidirilmasdan
   to'g'ridan-to'g'ri modelga beriladi. Ovoz va rasm saqlanmaydi, tarixga faqat matni yoziladi. `/api/chat` va desktop
   qat'iy rejimda qoladi: u yerda umumiy javob yo'q.
