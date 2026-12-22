@@ -9,7 +9,7 @@ Desktop ilova esa **faqat hujjatdan** javob beradi: topilmasa, "topilmadi" deydi
 - **Hujjat yuklash:** PDF, DOCX, TXT. Matn bo'laklarga bo'linib, vektor qidiruv uchun indekslanadi.
 - **Manbali javob:** har bir javobda hujjat nomi va sahifa ko'rsatiladi.
 - **Ikki yozuv:** lotin va kirill yozuvida savol berish mumkin.
-- **Umumiy assistent (bot):** hujjatda yo'q savolga umumiy bilimdan, manbasiz javob beradi.
+- **Umumiy assistent (bot):** hujjatda yo'q savolga umumiy bilimdan, manbasiz javob beradi va suhbatning oxirgi 10 ta xabarini eslab qoladi.
 - **"Topilmadi" qoidasi (desktop va API):** hujjatda yo'q savolga javob to'qilmaydi.
 - **Ikki platforma:** Telegram bot va desktop ilova, ikkalasi bitta backend bilan ishlaydi.
 
