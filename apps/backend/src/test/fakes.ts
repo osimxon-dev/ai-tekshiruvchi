@@ -50,6 +50,7 @@ export function fakeDocumentRepo(): DocumentRepository {
     create: vi.fn(async (d) => makeDocument({ ...d })),
     markReady: vi.fn(async (_id, chunkCount) => makeDocument({ status: "ready", chunkCount })),
     markFailed: vi.fn(async () => undefined),
+    failStale: vi.fn(async () => 0),
     listByUser: vi.fn(async () => [makeDocument({ status: "ready" })]),
     findForUser: vi.fn(async () => makeDocument()),
     delete: vi.fn(async () => undefined),

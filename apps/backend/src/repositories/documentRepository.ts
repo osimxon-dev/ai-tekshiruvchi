@@ -6,6 +6,8 @@ export interface DocumentRepository {
   create(doc: NewDocument): Promise<DocumentRecord>;
   markReady(id: string, chunkCount: number): Promise<DocumentRecord>;
   markFailed(id: string, error: string): Promise<void>;
+  /** Shu vaqtdan oldin boshlanib, hali ham "processing" turgan hujjatlarni xato deb belgilaydi. Sonini qaytaradi. */
+  failStale(before: Date): Promise<number>;
   listByUser(userId: string): Promise<DocumentRecord[]>;
   findForUser(userId: string, id: string): Promise<DocumentRecord | null>;
   delete(userId: string, id: string): Promise<void>;
@@ -67,6 +69,15 @@ export function createDocumentRepository(db: Db): DocumentRepository {
     async markFailed(id, message) {
       const { error } = await table().update({ status: "failed", error: message.slice(0, 1000) }).eq("id", id);
       throwIfDbError(error, "documents.markFailed");
+    },
+    async failStale(before) {
+      const { data, error } = await table()
+        .update({ status: "failed", error: "Indekslash server to'xtagani uchun uzilib qoldi." })
+        .eq("status", "processing")
+        .lt("created_at", before.toISOString())
+        .select("id");
+      throwIfDbError(error, "documents.failStale");
+      return data?.length ?? 0;
     },
     async listByUser(userId) {
       const { data, error } = await table()

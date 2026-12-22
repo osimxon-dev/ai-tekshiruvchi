@@ -17,6 +17,10 @@ function main() {
     deps.logger.info("server started", { port: info.port, env: env.NODE_ENV, telegramBot: deps.telegram ? "on" : "off" });
   });
 
+  // Oldingi jarayon o'ldirilgan bo'lsa, hujjat abadiy "processing" da qolardi.
+  void deps.services.documents.failStale();
+  setInterval(() => void deps.services.documents.failStale(), 10 * 60_000).unref();
+
   const shutdown = (signal: string) => {
     deps.logger.info("shutting down", { signal });
     // Webhook darhol 200 qaytaradi, shuning uchun bot ishi so'rovlar tugagandan keyin ham davom etadi.

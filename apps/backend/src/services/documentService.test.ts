@@ -42,4 +42,13 @@ describe("documentService", () => {
     vi.mocked(deps.storage.remove).mockRejectedValueOnce(new Error("network"));
     await expect(service.remove(USER.id, DOC_ID)).resolves.toBeUndefined();
   });
+
+  it("failStale 15 daqiqadan eski ishlarni yopadi va baza xatosida yiqilmaydi", async () => {
+    const { deps, service } = setup();
+    await service.failStale();
+    const before = vi.mocked(deps.documents.failStale).mock.calls[0]![0];
+    expect(Date.now() - before.getTime()).toBeGreaterThanOrEqual(15 * 60_000);
+    vi.mocked(deps.documents.failStale).mockRejectedValue(new Error("db"));
+    await expect(service.failStale()).resolves.toBeUndefined();
+  });
 });
