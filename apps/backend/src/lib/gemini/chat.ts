@@ -1,4 +1,5 @@
-import { AppError } from "../errors";
+import { AppError, isAppError } from "../errors";
+import type { Logger } from "../logger";
 import { geminiPost, type GeminiHttpOptions } from "./http";
 
 export interface ChatTurn {
@@ -32,6 +33,9 @@ export interface ChatClient {
 
 export interface GeminiChatOptions extends GeminiHttpOptions {
   model: string;
+  /** Asosiy model band yoki ishlamasa navbat bilan sinaladi (bepul limit har model uchun alohida). */
+  fallbackModels?: string[];
+  logger?: Logger;
   temperature?: number;
 }
 
@@ -64,10 +68,26 @@ export function parseJsonText(text: string): unknown {
   }
 }
 
+/** 400 — so'rovning o'zi noto'g'ri: boshqa model ham rad etadi. */
+function isBadRequest(err: unknown): boolean {
+  return isAppError(err) && (err.details as { status?: number } | undefined)?.status === 400;
+}
+
 export function createGeminiChatClient(opts: GeminiChatOptions): ChatClient {
+  const models = [...new Set([opts.model, ...(opts.fallbackModels ?? [])])];
+  const postWithFallback = async (body: unknown): Promise<GenerateContentResponse> => {
+    for (const [i, model] of models.entries()) {
+      try {
+        return await geminiPost<GenerateContentResponse>(`models/${model}:generateContent`, body, opts);
+      } catch (err) {
+        if (i === models.length - 1 || isBadRequest(err)) throw err;
+        opts.logger?.warn("gemini: falling back", { from: model, to: models[i + 1], error: String(err) });
+      }
+    }
+    throw new Error("unreachable");
+  };
   const generate = async ({ system, prompt, history = [], file }: TextGenerationRequest, config: Record<string, unknown> = {}) => {
-    const res = await geminiPost<GenerateContentResponse>(
-      `models/${opts.model}:generateContent`,
+    const res = await postWithFallback(
       {
         systemInstruction: { parts: [{ text: system }] },
         contents: [
@@ -85,7 +105,6 @@ export function createGeminiChatClient(opts: GeminiChatOptions): ChatClient {
           ...(opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
         },
       },
-      opts,
     );
     return extractResponseText(res);
   };

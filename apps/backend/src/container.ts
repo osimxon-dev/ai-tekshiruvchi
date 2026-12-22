@@ -43,7 +43,12 @@ export function buildContainer(env: Env, logger: Logger = createLogger(env.LOG_L
   const chat = createGeminiChatClient({
     apiKey: env.GEMINI_API_KEY,
     model: env.GEMINI_CHAT_MODEL,
+    fallbackModels: env.GEMINI_FALLBACK_MODELS,
     temperature: env.GEMINI_TEMPERATURE,
+    // Zaxira bor: bitta band modelda uzoq kutmasdan keyingisiga o'tiladi.
+    maxRetries: 1,
+    timeoutMs: 30_000,
+    logger,
   });
 
   const search = createSearchService({ chunks, embeddings, defaultLimit: env.SEARCH_TOP_K });
