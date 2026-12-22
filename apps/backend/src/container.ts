@@ -46,9 +46,8 @@ export function buildContainer(env: Env, logger: Logger = createLogger(env.LOG_L
     model: env.GEMINI_CHAT_MODEL,
     fallbackModels: env.GEMINI_FALLBACK_MODELS,
     temperature: env.GEMINI_TEMPERATURE,
-    // Zaxira bor: bitta band modelda uzoq kutmasdan keyingisiga o'tiladi.
     maxRetries: 1,
-    timeoutMs: 30_000,
+    timeoutMs: 20_000,
     logger,
   });
 
