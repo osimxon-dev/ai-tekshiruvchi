@@ -13,8 +13,8 @@ const doc: DocumentDto = {
 };
 
 describe("isSupportedFile", () => {
-  it("faqat pdf, docx, txt (katta harf ham)", () => {
-    for (const name of ["a.pdf", "b.DOCX", "c.d.txt"]) expect(isSupportedFile(name)).toBe(true);
+  it("faqat ruxsat etilgan formatlar (katta harf ham)", () => {
+    for (const name of ["a.pdf", "b.DOCX", "c.d.txt", "e.md", "f.csv"]) expect(isSupportedFile(name)).toBe(true);
     for (const name of ["a.exe", "pdf", "a.doc"]) expect(isSupportedFile(name)).toBe(false);
   });
 });

@@ -23,7 +23,7 @@ export const TEXT = {
     "/connect — desktop ilovani ulash uchun kod",
     "/help — shu qo'llanma",
   ].join("\n"),
-  unsupportedFile: "Faqat PDF, DOCX yoki TXT fayllarni qabul qilaman.",
+  unsupportedFile: "Hujjat sifatida faqat PDF, DOCX, TXT, MD yoki CSV fayllarni qabul qilaman.",
   fileTooLarge: (mb: number) => `Fayl juda katta. Hajmi ${mb} MB dan oshmasligi kerak.`,
   indexing: (name: string) => `⏳ «${escapeHtml(name)}» qabul qilindi. O'qib, indekslayapman…`,
   indexed: (doc: DocumentDto) =>

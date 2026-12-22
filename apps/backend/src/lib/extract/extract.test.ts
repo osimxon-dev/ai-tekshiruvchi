@@ -26,7 +26,7 @@ describe("detectFileKind", () => {
     expect(() => detectFileKind("soxta.pdf", new TextEncoder().encode("bu pdf emas"))).toThrow(/mos kelmaydi/);
     expect(() => detectFileKind("soxta.docx", new TextEncoder().encode("bu zip emas"))).toThrow(/mos kelmaydi/);
     expect(() => detectFileKind("binar.txt", new Uint8Array([0x61, 0x00, 0x62]))).toThrow(/mos kelmaydi/);
-    expect(() => detectFileKind("noto'g'ri.txt", new Uint8Array([0xff, 0xfe]))).toThrow(/mos kelmaydi/);
+    expect(() => detectFileKind("aslida-pdf.txt", new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]))).toThrow(/mos kelmaydi/);
   });
 });
 
@@ -42,9 +42,15 @@ describe("extractTxtPages", () => {
       { page: 2, text: "ikkinchi" },
     ]);
   });
-  it("null-bayt yoki noto'g'ri UTF-8 bo'lsa UNSUPPORTED_FILE", () => {
+  it("null-bayt bo'lsa UNSUPPORTED_FILE", () => {
     expect(() => extractTxtPages(new Uint8Array([0x41, 0x00]))).toThrow(AppError);
-    expect(() => extractTxtPages(new Uint8Array([0xff, 0xfe]))).toThrow(AppError);
+  });
+
+  it("eski Windows (windows-1251) va UTF-16 fayllarni o'qiydi", () => {
+    expect(extractTxtPages(new Uint8Array([0xd1, 0xe0, 0xeb, 0xee, 0xec]))[0]!.text).toBe("Салом");
+    const utf16 = new Uint8Array([0xff, 0xfe, 0x21, 0x04, 0x30, 0x04]);
+    expect(detectFileKind("a.txt", utf16)).toBe("txt");
+    expect(extractTxtPages(utf16)[0]!.text).toBe("Са");
   });
 });
 

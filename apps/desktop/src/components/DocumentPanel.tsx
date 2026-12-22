@@ -33,7 +33,7 @@ export function DocumentPanel(props: Props) {
         >
           {props.uploading ? "Yuklanmoqda…" : "Fayl yuklash"}
         </button>
-        <p className="mt-2 truncate text-xs text-slate-500">{props.uploading ?? "PDF, DOCX yoki TXT"}</p>
+        <p className="mt-2 truncate text-xs text-slate-500">{props.uploading ?? "PDF, DOCX, TXT, MD yoki CSV"}</p>
         {props.error && (
           <p role="alert" className="mt-2 text-xs text-red-700">
             {props.error}
