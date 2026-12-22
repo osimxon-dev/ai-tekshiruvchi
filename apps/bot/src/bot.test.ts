@@ -167,6 +167,22 @@ describe("ovozli xabar va rasm", () => {
     expect(t.lastText()).toBe("Rasmda mushuk bor.");
   });
 
+  it("fayl qilib yuborilgan rasm va audio ham tushuniladi", async () => {
+    const t = setupBot();
+    await t.sendMessage({ document: { file_id: "P1", file_name: "a.png", mime_type: "image/png", file_size: 10 }, caption: "Nima bu?" });
+    expect(t.services.askAboutImage).toHaveBeenCalledWith(USER_ID, "Nima bu?", { mimeType: "image/png", bytes: expect.any(Uint8Array) });
+    expect(t.services.indexDocument).not.toHaveBeenCalled();
+    await t.sendMessage({ audio: { file_id: "A1", duration: 9, mime_type: "audio/mpeg" } });
+    expect(t.services.transcribe).toHaveBeenCalledWith({ mimeType: "audio/mpeg", bytes: expect.any(Uint8Array) });
+  });
+
+  it("14 MB dan katta rasm yuklab olinmaydi", async () => {
+    const t = setupBot();
+    await t.sendMessage({ document: { file_id: "P1", mime_type: "image/png", file_size: 15 * 1024 * 1024 } });
+    expect(t.lastText()).toBe(TEXT.fileTooLarge(14));
+    expect(t.sent("getFile")).toHaveLength(0);
+  });
+
   it("izohsiz rasmda ham javob beradi, limit rasm va ovozga ham amal qiladi", async () => {
     const t = setupBot({ throttle: createThrottle({ windowMs: 60_000, max: 1 }) });
     await t.sendMessage({ photo });

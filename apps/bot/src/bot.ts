@@ -28,6 +28,9 @@ const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const MAX_DOCS_IN_LIST = 30;
 const MB = 1024 * 1024;
 const MAX_VOICE_MINUTES = 5;
+/** Gemini'ga to'g'ridan-to'g'ri yuboriladigan fayl chegarasi: base64 bilan so'rov 20 MB dan oshmasin. */
+const MEDIA_LIMIT_BYTES = 14 * MB;
+const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const TYPING_REFRESH_MS = 4_000;
 const DEFAULT_IMAGE_QUESTION = "Bu rasmda nima bor? Matn bo'lsa, uni ham yozib ber.";
 
@@ -61,6 +64,7 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   const bot = new Bot<BotContext>(opts.token, opts.botInfo ? { botInfo: opts.botInfo } : undefined);
   const throttle = opts.throttle ?? createThrottle({ windowMs: 60_000, max: 20 });
   const fileLimit = Math.min(opts.maxFileBytes, TELEGRAM_DOWNLOAD_LIMIT_BYTES);
+  const mediaLimit = Math.min(fileLimit, MEDIA_LIMIT_BYTES);
 
   /**
    * Eng tashqi qatlam: har qanday xato logga (token/URL siz) va foydalanuvchiga o'zbekcha xabar.
@@ -160,13 +164,41 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     await ctx.reply(TEXT.connectCode(code), HTML);
   });
 
+  const tooLarge = async (ctx: BotContext, size: number | undefined, limit: number): Promise<boolean> => {
+    if ((size ?? 0) <= limit) return false;
+    await ctx.reply(TEXT.fileTooLarge(Math.max(1, Math.round(limit / MB))));
+    return true;
+  };
+
+  async function handleImage(ctx: BotContext, file: { file_id: string; file_size?: number }, mimeType: string, caption?: string) {
+    if (await tooLarge(ctx, file.file_size, mediaLimit)) return;
+    if (await throttled(ctx)) return;
+    await withTyping(ctx, async () => {
+      const bytes = await download(ctx, file.file_id);
+      const question = caption?.trim() || DEFAULT_IMAGE_QUESTION;
+      await sendAnswer(ctx, `[Rasm] ${question}`, await services.askAboutImage(ctx.appUser.id, question, { mimeType, bytes }));
+    });
+  }
+
+  async function handleAudio(ctx: BotContext, audio: { file_id: string; file_size?: number; duration: number; mime_type?: string }) {
+    if (audio.duration > MAX_VOICE_MINUTES * 60) return void (await ctx.reply(TEXT.voiceTooLong(MAX_VOICE_MINUTES)));
+    if (await tooLarge(ctx, audio.file_size, mediaLimit)) return;
+    if (await throttled(ctx)) return;
+    await withTyping(ctx, async () => {
+      const bytes = await download(ctx, audio.file_id);
+      const question = await services.transcribe({ mimeType: audio.mime_type ?? "audio/ogg", bytes });
+      if (!question) return void (await ctx.reply(TEXT.noSpeech));
+      await ctx.reply(TEXT.heard(question), HTML);
+      await answerQuestion(ctx, question);
+    });
+  }
+
   bot.on("message:document", async (ctx) => {
     const doc = ctx.message.document;
+    if (IMAGE_TYPES.has(doc.mime_type ?? "")) return handleImage(ctx, doc, doc.mime_type!, ctx.message.caption);
     const name = doc.file_name ?? "hujjat";
     if (!isSupportedFileName(name)) return void (await ctx.reply(TEXT.unsupportedFile));
-    if ((doc.file_size ?? 0) > fileLimit) {
-      return void (await ctx.reply(TEXT.fileTooLarge(Math.max(1, Math.round(fileLimit / MB)))));
-    }
+    if (await tooLarge(ctx, doc.file_size, fileLimit)) return;
     if (await throttled(ctx)) return;
 
     const status = await ctx.reply(TEXT.indexing(name), HTML);
@@ -250,30 +282,10 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     await withTyping(ctx, () => answerQuestion(ctx, question));
   });
 
-  bot.on("message:voice", async (ctx) => {
-    const { voice } = ctx.message;
-    if (voice.duration > MAX_VOICE_MINUTES * 60) return void (await ctx.reply(TEXT.voiceTooLong(MAX_VOICE_MINUTES)));
-    if (await throttled(ctx)) return;
-
-    await withTyping(ctx, async () => {
-      const bytes = await download(ctx, voice.file_id);
-      const question = await services.transcribe({ mimeType: voice.mime_type ?? "audio/ogg", bytes });
-      if (!question) return void (await ctx.reply(TEXT.noSpeech));
-      await ctx.reply(TEXT.heard(question), HTML);
-      await answerQuestion(ctx, question);
-    });
-  });
-
-  bot.on("message:photo", async (ctx) => {
-    if (await throttled(ctx)) return;
-
-    await withTyping(ctx, async () => {
-      const bytes = await download(ctx, ctx.message.photo.at(-1)!.file_id); // oxirgisi — eng kattasi
-      const question = ctx.message.caption?.trim() || DEFAULT_IMAGE_QUESTION;
-      const response = await services.askAboutImage(ctx.appUser.id, question, { mimeType: "image/jpeg", bytes });
-      await sendAnswer(ctx, `[Rasm] ${question}`, response);
-    });
-  });
+  bot.on("message:voice", (ctx) => handleAudio(ctx, ctx.message.voice));
+  bot.on("message:audio", (ctx) => handleAudio(ctx, ctx.message.audio));
+  // oxirgi o'lcham — eng kattasi
+  bot.on("message:photo", (ctx) => handleImage(ctx, ctx.message.photo.at(-1)!, "image/jpeg", ctx.message.caption));
 
   bot.on("message", (ctx) => ctx.reply("Hozircha matn, ovozli xabar, rasm va PDF, DOCX yoki TXT fayllarni tushunaman. Yordam: /help"));
 
