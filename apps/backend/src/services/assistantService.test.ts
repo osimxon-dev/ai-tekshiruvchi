@@ -44,7 +44,7 @@ describe("davom savoli", () => {
   it("suhbat bo'lsa hujjatdan to'liq savol qidiriladi, umumiy javobga esa asl savol boradi", async () => {
     const { answers, chat, service } = setup({ isFollowUp: true, question: "Kasallik ta'tili necha kun?" });
     await service.ask(ask("Kasallikniki-chi?"));
-    expect(answers.ask).toHaveBeenCalledWith(ask("Kasallik ta'tili necha kun?"));
+    expect(answers.ask).toHaveBeenNthCalledWith(1, ask("Kasallik ta'tili necha kun?"));
     expect(chat.generateText).toHaveBeenCalledWith(expect.objectContaining({ prompt: "Kasallikniki-chi?" }));
   });
 
@@ -55,6 +55,15 @@ describe("davom savoli", () => {
     const long = setup({});
     await long.service.ask(ask("uzun savol ".repeat(10)));
     expect(long.chat.generateJson).not.toHaveBeenCalled();
+  });
+
+  it("qayta yozilgan savol topilmasa asl savol ham qidiriladi", async () => {
+    const { answers, chat, service } = setup({ isFollowUp: true, question: "Fransiyada oylik ijara qancha?" });
+    const found = { found: true, answer: "3 500 000 so'm", sources: [] };
+    answers.ask.mockResolvedValueOnce(notFound).mockResolvedValueOnce(found);
+    expect(await service.ask(ask("Oylik ijara qancha?"))).toBe(found);
+    expect(answers.ask).toHaveBeenLastCalledWith(ask("Oylik ijara qancha?"));
+    expect(chat.generateText).not.toHaveBeenCalled();
   });
 
   it("davom savoli bo'lmasa model qaytargan matn ishlatilmaydi", async () => {

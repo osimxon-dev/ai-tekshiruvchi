@@ -93,6 +93,11 @@ export function createAssistantService(deps: {
         const question = await standalone(params.question, history);
         const fromDocuments = await deps.answers.ask({ ...params, question });
         if (fromDocuments.found) return fromDocuments;
+        // Qayta yozish mavzuni adashtirgan bo'lishi mumkin, shuning uchun asl savol ham sinaladi.
+        if (question !== params.question) {
+          const fromOriginal = await deps.answers.ask(params);
+          if (fromOriginal.found) return fromOriginal;
+        }
       }
       return general(params.question, history);
     },
