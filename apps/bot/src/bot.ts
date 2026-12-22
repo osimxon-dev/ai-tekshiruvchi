@@ -1,4 +1,4 @@
-import type { DocumentDto } from "@hujjat/shared";
+import type { ChatResponse, DocumentDto } from "@hujjat/shared";
 import { Bot, type Context, GrammyError, InlineKeyboard } from "grammy";
 import type { BotConfig } from "grammy";
 
@@ -27,6 +27,8 @@ const HTML = { parse_mode: "HTML" as const };
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const MAX_DOCS_IN_LIST = 30;
 const MB = 1024 * 1024;
+const MAX_VOICE_MINUTES = 5;
+const DEFAULT_IMAGE_QUESTION = "Bu rasmda nima bor? Matn bo'lsa, uni ham yozib ber.";
 
 /** Bir xil matn/tugmani qayta tahrirlash (masalan, ikki marta bosish) Telegram'da 400 beradi — bu xato emas. */
 export function isNotModifiedError(err: unknown): boolean {
@@ -96,6 +98,25 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     return true;
   };
 
+  async function download(ctx: BotContext, fileId: string): Promise<Uint8Array> {
+    const file = await ctx.api.getFile(fileId);
+    if (!file.file_path) throw new FileDownloadError();
+    return downloadTelegramFile(opts.token, file.file_path, opts.fetchImpl, fileLimit);
+  }
+
+  async function sendAnswer(ctx: BotContext, question: string, response: ChatResponse): Promise<void> {
+    for (const message of formatAnswer(response)) await ctx.reply(message, HTML);
+    await services.recordExchange(ctx.appUser.id, question, response).catch((err: unknown) => {
+      logger.warn("bot: history save failed", { code: errorCode(err) });
+    });
+  }
+
+  async function answerQuestion(ctx: BotContext, question: string): Promise<void> {
+    await ctx.replyWithChatAction("typing");
+    const selected = await services.getSelectedDocument(ctx.appUser.id);
+    await sendAnswer(ctx, question, await services.ask(ctx.appUser.id, question, selected ? [selected.id] : undefined));
+  }
+
   async function sendDocList(ctx: BotContext, edit = false): Promise<void> {
     const [docs, selected] = await Promise.all([
       services.listDocuments(ctx.appUser.id),
@@ -138,9 +159,7 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     const status = await ctx.reply(TEXT.indexing(name), HTML);
     const edit = (text: string) => safeEdit(() => ctx.api.editMessageText(ctx.chat.id, status.message_id, text, HTML));
     try {
-      const file = await ctx.api.getFile(doc.file_id);
-      if (!file.file_path) throw new FileDownloadError();
-      const bytes = await downloadTelegramFile(opts.token, file.file_path, opts.fetchImpl, fileLimit);
+      const bytes = await download(ctx, doc.file_id);
       if (!isSupportedFileBytes(name, bytes)) {
         await edit(TEXT.unsupportedFile);
         return;
@@ -200,16 +219,33 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     if (question.startsWith("/")) return void (await ctx.reply(TEXT.unknownCommand));
     if (await throttled(ctx)) return;
 
-    await ctx.replyWithChatAction("typing");
-    const selected = await services.getSelectedDocument(ctx.appUser.id);
-    const response = await services.ask(ctx.appUser.id, question, selected ? [selected.id] : undefined);
-    for (const message of formatAnswer(response)) await ctx.reply(message, HTML);
-    await services.recordExchange(ctx.appUser.id, question, response).catch((err: unknown) => {
-      logger.warn("bot: history save failed", { code: errorCode(err) });
-    });
+    await answerQuestion(ctx, question);
   });
 
-  bot.on("message", (ctx) => ctx.reply("Hozircha faqat matn va PDF, DOCX yoki TXT fayllarni tushunaman. Yordam: /help"));
+  bot.on("message:voice", async (ctx) => {
+    const { voice } = ctx.message;
+    if (voice.duration > MAX_VOICE_MINUTES * 60) return void (await ctx.reply(TEXT.voiceTooLong(MAX_VOICE_MINUTES)));
+    if (await throttled(ctx)) return;
+
+    await ctx.replyWithChatAction("typing");
+    const bytes = await download(ctx, voice.file_id);
+    const question = await services.transcribe({ mimeType: voice.mime_type ?? "audio/ogg", bytes });
+    if (!question) return void (await ctx.reply(TEXT.noSpeech));
+    await ctx.reply(TEXT.heard(question), HTML);
+    await answerQuestion(ctx, question);
+  });
+
+  bot.on("message:photo", async (ctx) => {
+    if (await throttled(ctx)) return;
+
+    await ctx.replyWithChatAction("typing");
+    const bytes = await download(ctx, ctx.message.photo.at(-1)!.file_id); // oxirgisi — eng kattasi
+    const question = ctx.message.caption?.trim() || DEFAULT_IMAGE_QUESTION;
+    const response = await services.askAboutImage(ctx.appUser.id, question, { mimeType: "image/jpeg", bytes });
+    await sendAnswer(ctx, `[Rasm] ${question}`, response);
+  });
+
+  bot.on("message", (ctx) => ctx.reply("Hozircha matn, ovozli xabar, rasm va PDF, DOCX yoki TXT fayllarni tushunaman. Yordam: /help"));
 
   return bot;
 }

@@ -55,6 +55,14 @@ describe("createGeminiChatClient", () => {
     expect(body.generationConfig).toEqual({});
   });
 
+  it("faylni savoldan oldin base64 qilib yuboradi", async () => {
+    const fetchImpl = queuedFetch(jsonResponse({ candidates: [{ content: { parts: [{ text: "ok" }] } }] }));
+    const client = createGeminiChatClient({ apiKey: "k", model: "m", fetchImpl });
+    await client.generateText({ system: "", prompt: "Bu nima?", file: { mimeType: "image/jpeg", bytes: new Uint8Array([1, 2, 3]) } });
+    const body = JSON.parse((fetchImpl.mock.calls[0]![1] as RequestInit).body as string);
+    expect(body.contents[0].parts).toEqual([{ inlineData: { mimeType: "image/jpeg", data: "AQID" } }, { text: "Bu nima?" }]);
+  });
+
   it("temperature berilsa yuboradi", async () => {
     const fetchImpl = queuedFetch(jsonResponse({ candidates: [{ content: { parts: [{ text: "{}" }] } }] }));
     const client = createGeminiChatClient({ apiKey: "k", model: "m", temperature: 0.2, fetchImpl });
