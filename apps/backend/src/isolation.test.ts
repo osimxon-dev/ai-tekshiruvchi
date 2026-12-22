@@ -41,6 +41,7 @@ function setupIsolationApp() {
       return rec;
     },
     markFailed: async () => undefined,
+    failStale: async () => 0,
     listByUser: async (userId) => [...docs.values()].filter((d) => d.userId === userId),
     findForUser: async (userId, id) => {
       const d = docs.get(id);

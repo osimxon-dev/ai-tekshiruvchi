@@ -12,7 +12,7 @@ function setup(submitResult: Promise<void> | null = Promise.resolve()) {
   const services = {
     users: { ensureTelegramUser: vi.fn(async () => USER) },
     indexing: { indexDocument: vi.fn() },
-    documents: { list: vi.fn(), remove: vi.fn() },
+    documents: { list: vi.fn(), remove: vi.fn(), failStale: vi.fn() },
     answers: { ask: vi.fn() },
   } as unknown as AppDeps["services"];
   const app = createApp({

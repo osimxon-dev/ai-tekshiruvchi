@@ -7,7 +7,12 @@ import type { Logger } from "../lib/logger";
 export interface DocumentService {
   list(userId: string): Promise<DocumentDto[]>;
   remove(userId: string, documentId: string): Promise<void>;
+  /** Server qayta ishga tushganda yarim yo'lda qolgan indekslashlarni yopadi. Xato tashlamaydi. */
+  failStale(): Promise<void>;
 }
+
+/** Eng uzun indekslashdan ancha ko'p: ishlab turgan jarayonga tegmaslik uchun. */
+const STALE_AFTER_MS = 15 * 60_000;
 
 export interface DocumentDeps {
   documents: DocumentRepository;
@@ -32,6 +37,14 @@ export function createDocumentService(deps: DocumentDeps): DocumentService {
   return {
     async list(userId) {
       return (await deps.documents.listByUser(userId)).map(toDocumentDto);
+    },
+    async failStale() {
+      try {
+        const count = await deps.documents.failStale(new Date(Date.now() - STALE_AFTER_MS));
+        if (count > 0) deps.logger.warn("stale documents marked failed", { count });
+      } catch (err) {
+        deps.logger.warn("stale document cleanup failed", { error: String(err) });
+      }
     },
     async remove(userId, documentId) {
       const doc = await deps.documents.findForUser(userId, documentId);

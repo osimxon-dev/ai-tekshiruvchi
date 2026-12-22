@@ -20,7 +20,7 @@ function setup(overrides: Partial<AppDeps["services"]> = {}, rateMax = 100, unli
       }),
     },
     indexing: { indexDocument: vi.fn(async () => makeDocument({ status: "ready", chunkCount: 3 })) },
-    documents: { list: vi.fn(async () => []), remove: vi.fn(async () => undefined) },
+    documents: { list: vi.fn(async () => []), remove: vi.fn(async () => undefined), failStale: vi.fn(async () => undefined) },
     answers: {
       ask: vi.fn(async () => ({
         found: true,

@@ -6,7 +6,7 @@ function deps(): BotServiceDeps {
   return {
     users: { ensureTelegramUser: vi.fn(async () => USER), getById: vi.fn(async () => USER) },
     indexing: { indexDocument: vi.fn(async () => makeDocument({ status: "ready", chunkCount: 3 })) },
-    documents: { list: vi.fn(async () => []), remove: vi.fn(async () => undefined) },
+    documents: { list: vi.fn(async () => []), remove: vi.fn(async () => undefined), failStale: vi.fn(async () => undefined) },
     assistant: {
       ask: vi.fn(async () => ({ found: false, answer: "x", sources: [] })),
       askAboutImage: vi.fn(async () => ({ found: false, answer: "x", sources: [] })),
