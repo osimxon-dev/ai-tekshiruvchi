@@ -11,6 +11,8 @@ export interface WebhookProcessor {
    * Takroriy update uchun null qaytaradi.
    */
   submit(update: Update): Promise<void> | null;
+  /** Fondagi barcha ishlar tugashini kutadi (server to'xtashidan oldin). */
+  idle(): Promise<void>;
 }
 
 export function isTelegramUpdate(body: unknown): body is Update {
@@ -33,6 +35,7 @@ export function createWebhookProcessor(
 
   /** Har foydalanuvchining oxirgi ishi: keyingi xabari shundan keyin boshlanadi. */
   const tails = new Map<number, Promise<void>>();
+  const pending = new Set<Promise<void>>();
 
   return {
     submit(update) {
@@ -48,6 +51,8 @@ export function createWebhookProcessor(
             name: err instanceof Error ? err.name : typeof err,
           });
         });
+      pending.add(task);
+      void task.then(() => pending.delete(task));
       if (userId !== undefined) {
         tails.set(userId, task);
         void task.then(() => {
@@ -55,6 +60,9 @@ export function createWebhookProcessor(
         });
       }
       return task;
+    },
+    async idle() {
+      while (pending.size > 0) await Promise.all(pending);
     },
   };
 }

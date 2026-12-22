@@ -19,8 +19,9 @@ function main() {
 
   const shutdown = (signal: string) => {
     deps.logger.info("shutting down", { signal });
-    server.close(() => process.exit(0));
-    setTimeout(() => process.exit(1), 10_000).unref();
+    // Webhook darhol 200 qaytaradi, shuning uchun bot ishi so'rovlar tugagandan keyin ham davom etadi.
+    server.close(() => void (deps.telegram?.processor.idle() ?? Promise.resolve()).then(() => process.exit(0)));
+    setTimeout(() => process.exit(1), 25_000).unref(); // Render 30 soniyadan keyin majburan to'xtatadi
   };
   process.on("SIGINT", () => shutdown("SIGINT"));
   process.on("SIGTERM", () => shutdown("SIGTERM"));

@@ -8,7 +8,7 @@ import { TELEGRAM_SECRET_HEADER } from "./telegram";
 const SECRET = "webhook-secret-abcdef123456";
 
 function setup(submitResult: Promise<void> | null = Promise.resolve()) {
-  const processor = { submit: vi.fn(() => submitResult) };
+  const processor = { submit: vi.fn(() => submitResult), idle: vi.fn(async () => undefined) };
   const services = {
     users: { ensureTelegramUser: vi.fn(async () => USER) },
     indexing: { indexDocument: vi.fn() },
