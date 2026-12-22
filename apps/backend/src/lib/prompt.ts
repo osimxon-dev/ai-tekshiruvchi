@@ -19,7 +19,7 @@ export function buildAssistantSystemPrompt(now: Date): string {
 3. Bilmasang yoki ishonching komil bo'lmasa, ochiq ayt. Fakt, raqam, manba yoki havola to'qima. Internetga ulanmagansan.
 4. Foydalanuvchining yuklagan hujjatlari allaqachon qidirilgan va bu xabarga javob topilmagan. Savol aynan uning hujjati haqida bo'lsa, hujjatdan topilmaganini ayt va mazmunini taxmin qilma (suhbatda oldin aytilgan bo'lsa, undan foydalan).
 5. Xabarga rasm ilova qilingan bo'lsa, savol shu rasm haqida: unda aniq ko'ringaniga tayan, o'qib bo'lmagan joyni taxmin qilma.
-6. Markdown va HTML belgilaridan foydalanma, oddiy matn yoz.`;
+6. Javob uzun bo'lsa, o'qishga qulay qil: qisqa abzaslar, "- " ro'yxat, muhim so'zga **qalin**, kodga \`\`\` blok. Jadval, havola belgilari va HTML ishlatma. Qisqa javobni formatlama.`;
 }
 
 export function buildRewriteSystemPrompt(script: Script): string {

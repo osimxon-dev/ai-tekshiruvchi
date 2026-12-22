@@ -1,10 +1,7 @@
 import type { ChatResponse, DocumentDto, SourceRef } from "@hujjat/shared";
+import { balanceFences, escapeHtml, markdownToHtml } from "./markdown";
 
 export const MAX_MESSAGE_LENGTH = 3800; // Telegram chegarasi 4096 — zaxira bilan
-
-export function escapeHtml(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
 
 export function truncate(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
@@ -70,7 +67,7 @@ export function splitText(text: string, max: number): string[] {
 
 /** Javob xabarlari + oxirgisida manbalar (bir xil sahifa bir marta ko'rsatiladi). */
 export function formatAnswer(res: ChatResponse): string[] {
-  const messages = splitText(res.answer.trim(), MAX_MESSAGE_LENGTH - 400).map(escapeHtml);
+  const messages = balanceFences(splitText(res.answer.trim(), MAX_MESSAGE_LENGTH - 400)).map(markdownToHtml);
   if (!res.found || res.sources.length === 0) return messages;
   const labels = [...new Set(res.sources.map(sourceLabel))];
   messages[messages.length - 1] += `\n\n📎 <b>Manba:</b> ${labels.join("; ")}`;
