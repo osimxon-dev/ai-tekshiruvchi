@@ -50,6 +50,22 @@ describe("savol-javob", () => {
     expect(t.services.recordExchange).toHaveBeenCalledWith(USER_ID, "Ta'til necha kun?", found);
   });
 
+  it("uzoq javobda 'yozmoqda' holati yangilanib turadi va javobdan keyin to'xtaydi", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = setupBot();
+      t.services.ask.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(found), 9_000)));
+      const done = t.sendText("Savol?");
+      await vi.advanceTimersByTimeAsync(9_000);
+      await done;
+      expect(t.sent("sendChatAction")).toHaveLength(3); // 0, 4 va 8-soniya
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(t.sent("sendChatAction")).toHaveLength(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("'topilmadi' javobida manba ko'rsatilmaydi", async () => {
     const t = setupBot();
     t.services.getSelectedDocument.mockResolvedValue(makeDoc());
