@@ -15,6 +15,11 @@ export const envSchema = z.object({
 
   GEMINI_API_KEY: z.string(required("GEMINI_API_KEY")).min(10, "GEMINI_API_KEY juda qisqa"),
   GEMINI_CHAT_MODEL: z.string().min(1).default("gemini-3.6-flash"),
+  /** Asosiy model band bo'lsa, vergul bilan ajratilgan shu modellar sinaladi. Bo'sh qoldirilsa — zaxirasiz. */
+  GEMINI_FALLBACK_MODELS: z
+    .string()
+    .default("gemini-3.5-flash-lite,gemini-3.1-flash-lite")
+    .transform((v) => v.split(",").map((m) => m.trim()).filter(Boolean)),
   GEMINI_EMBEDDING_MODEL: z.string().min(1).default("gemini-embedding-2"),
   /** Migratsiyadagi vector(768) bilan bir xil bo'lishi shart. */
   EMBEDDING_DIMENSIONS: intFromEnv(768),
