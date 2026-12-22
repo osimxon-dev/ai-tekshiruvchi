@@ -6,18 +6,21 @@ Desktop ilova esa **faqat hujjatdan** javob beradi: topilmasa, "topilmadi" deydi
 
 ## Nima qila oladi
 
-- **Hujjat yuklash:** PDF, DOCX, TXT. Matn bo'laklarga bo'linib, vektor qidiruv uchun indekslanadi.
-- **Manbali javob:** har bir javobda hujjat nomi va sahifa ko'rsatiladi.
-- **Ikki yozuv:** lotin va kirill yozuvida savol berish mumkin.
-- **Umumiy assistent (bot):** hujjatda yo'q savolga umumiy bilimdan, manbasiz javob beradi va suhbatning oxirgi 10 ta xabarini eslab qoladi.
-- **Ovoz va rasm (bot):** ovozli xabarni (5 daqiqagacha) matnga aylantirib javob beradi, rasm haqidagi savolga javob beradi.
-- **"Topilmadi" qoidasi (desktop va API):** hujjatda yo'q savolga javob to'qilmaydi.
-- **Ikki platforma:** Telegram bot va desktop ilova, ikkalasi bitta backend bilan ishlaydi.
+**Telegram bot: umumiy AI yordamchi**
+- Istalgan savolga javob beradi, matn yozadi, tarjima qiladi. Suhbatning oxirgi 10 ta xabarini eslab qoladi.
+- Yuklangan hujjatlardan qidiradi va javobga manba (hujjat nomi, sahifa) qo'shadi. Hujjatda yo'q savolga umumiy bilimdan, manbasiz javob beradi.
+- Davom savolini ("kasallikniki-chi?") va javob (reply) qilingan xabarni tushunadi.
+- Ovozli xabar va audioni (5 daqiqagacha), rasmni (JPG, PNG, WEBP) tushunadi.
+- Hujjatning qisqacha mazmunini bitta tugma bilan beradi.
+
+**Desktop ilova: faqat hujjatdan javob**
+- Bitta yoki barcha hujjatlardan manbali javob. Topilmasa, "topilmadi" deydi va to'qimaydi.
+
+**Hujjatlar:** PDF (skanerlangani ham), DOCX, TXT, MD, CSV. Savol o'zbekcha (lotin yoki kirill), ruscha yoki inglizcha bo'lishi mumkin.
 
 ## Natijalar
 
-- **Aniqlik:** 20 ta savollik eval to'plamida **20/20** to'g'ri javob (12 ta hujjatdagi va 8 ta hujjatda yo'q savollar aralash).
-- **Tezlik:** javob o'rtacha vaqt oladi. Javob oqimini (streaming) qo'shish rejalashtirilgan.
+20 ta savollik eval to'plamida (15 ta javobi hujjatda bor, 5 ta yo'q) **20/20**: topildi/topilmadi holati va sahifa to'g'ri (`gemini-3.1-flash-lite`, 2026-12-22). O'zingiz tekshirish: `pnpm --filter @hujjat/backend eval`.
 
 ## Qanday ishlatiladi
 
@@ -29,8 +32,9 @@ Desktop ilova esa **faqat hujjatdan** javob beradi: topilmasa, "topilmadi" deydi
 | Buyruq | Vazifasi |
 |---|---|
 | `/start`, `/help` | Qo'llanma |
-| Fayl yuborish | Hujjatni yuklab, indekslaydi |
-| `/docs` | Hujjatlar ro'yxati: faqat bittasidan qidirish yoki o'chirish |
+| Fayl yuborish | Hujjatni yuklab, indekslaydi. Izohda savol yozilsa, darhol javob beradi |
+| Ovozli xabar, rasm | Savolga javob beradi |
+| `/docs` | Hujjatlar ro'yxati: qisqacha mazmun, faqat bittasidan qidirish, o'chirish |
 | Oddiy matn | Hujjatlardan manbali javob, topilmasa umumiy javob |
 | `/clear` | Suhbatni tozalash va hujjat tanlovini bekor qilish |
 | `/connect` | Desktop ilovani ulash uchun 6 xonali kod (10 daqiqa amal qiladi) |
@@ -168,5 +172,6 @@ Unit testlar Supabase va Gemini o'rniga soxta obyektlar bilan ishlaydi, API kali
 - DOCX va TXT da qat'iy sahifa yo'q, shuning uchun manba faqat hujjat nomi bilan ko'rsatiladi.
 - Skanerlangan PDF Gemini bilan o'qiladi (OCR): 15 sahifa va 14 MB gacha. Bir qismi matnli, bir qismi skan bo'lgan PDF da faqat matnli sahifalar o'qiladi.
 - Gemini bepul tarifida katta hujjat indekslanganda 429 (limit) xatosi chiqishi mumkin, bir daqiqa kutib qayta yuklang.
-- Bot update'larni xotirada qayta ishlaydi. Server qayta ishga tushsa, ayni paytdagi ish yo'qolishi mumkin.
-- Har savol alohida qidiriladi, suhbat tarixi javob mantig'iga ta'sir qilmaydi.
+- Bot update'larni xotirada qayta ishlaydi. Server to'xtashidan oldin 25 soniya kutiladi, undan uzoq ish yo'qoladi va hujjat keyinroq "xato" deb belgilanadi.
+- Botda internet qidiruvi yo'q: yangilik, ob-havo va kurslarni bilmaydi (Google qidiruvi bepul Gemini kalitida ishlamaydi).
+- Bepul Gemini kaliti daqiqasiga ~15 chat so'rovi beradi, bitta savolga 1–3 tasi ketadi. Asosiy model band bo'lsa, zaxira modellar ishlatiladi (`GEMINI_FALLBACK_MODELS`).
