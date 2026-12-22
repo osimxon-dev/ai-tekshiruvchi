@@ -5,7 +5,7 @@ import type { BotConfig } from "grammy";
 type BotInfo = NonNullable<BotConfig<BotContext>["botInfo"]>;
 import { errorCode, userMessageFor } from "./errors";
 import { downloadTelegramFile, FileDownloadError, isSupportedFileBytes, isSupportedFileName, TELEGRAM_DOWNLOAD_LIMIT_BYTES } from "./files";
-import { formatAnswer, formatDocumentLine, TEXT } from "./messages";
+import { formatAnswer, formatDocumentLine, TEXT, truncate } from "./messages";
 import { createThrottle, type Throttle } from "./throttle";
 import type { BotLogger, BotServices, BotUser } from "./types";
 
@@ -31,6 +31,7 @@ const MAX_VOICE_MINUTES = 5;
 /** Gemini'ga to'g'ridan-to'g'ri yuboriladigan fayl chegarasi: base64 bilan so'rov 20 MB dan oshmasin. */
 const MEDIA_LIMIT_BYTES = 14 * MB;
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MAX_QUOTED_CHARS = 1500;
 const TYPING_REFRESH_MS = 4_000;
 const DEFAULT_IMAGE_QUESTION = "Bu rasmda nima bor? Matn bo'lsa, uni ham yozib ber.";
 
@@ -274,12 +275,20 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     await sendDocList(ctx, true);
   });
 
+  /** Javob (reply) qilib yozilgan savolga o'sha xabar matnini qo'shadi, aks holda "bu nima degani?" tushunarsiz. */
+  const withQuoted = (question: string, message: { quote?: { text: string }; reply_to_message?: { text?: string; caption?: string } }) => {
+    const quoted = message.quote?.text ?? message.reply_to_message?.text ?? message.reply_to_message?.caption;
+    return quoted ? `${question}\n\nSavol shu xabar haqida: «${truncate(quoted, MAX_QUOTED_CHARS)}»` : question;
+  };
+
   bot.on("message:text", async (ctx) => {
     const question = ctx.message.text.trim();
     if (question.startsWith("/")) return void (await ctx.reply(TEXT.unknownCommand));
+    const photo = ctx.message.reply_to_message?.photo?.at(-1);
+    if (photo) return handleImage(ctx, photo, "image/jpeg", question);
     if (await throttled(ctx)) return;
 
-    await withTyping(ctx, () => answerQuestion(ctx, question));
+    await withTyping(ctx, () => answerQuestion(ctx, withQuoted(question, ctx.message)));
   });
 
   bot.on("message:voice", (ctx) => handleAudio(ctx, ctx.message.voice));
