@@ -1,4 +1,4 @@
-import { createBot, createThrottle, createWebhookProcessor } from "@hujjat/bot";
+import { BOT_COMMANDS, createBot, createThrottle, createWebhookProcessor } from "@hujjat/bot";
 import type { AppDeps } from "./app";
 import type { Env } from "./config/env";
 import { createGeminiChatClient } from "./lib/gemini/chat";
@@ -106,6 +106,10 @@ function buildTelegram(
     logger,
     maxFileBytes,
     throttle: createThrottle({ windowMs: 60_000, max: env.BOT_RATE_LIMIT_MAX }),
+  });
+  // Menyu har deploy'da kod bilan bir xil bo'lsin; muvaffaqiyatsiz bo'lsa bot baribir ishlaydi.
+  void bot.api.setMyCommands(BOT_COMMANDS).catch((err: unknown) => {
+    logger.warn("bot: setMyCommands failed", { name: err instanceof Error ? err.name : typeof err });
   });
   return { secret: env.TELEGRAM_WEBHOOK_SECRET, processor: createWebhookProcessor(bot, logger) };
 }
