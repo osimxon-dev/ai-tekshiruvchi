@@ -68,10 +68,10 @@ export function Workspace({ onDisconnect }: { onDisconnect: () => void }) {
         onRefresh={() => void refresh()}
         onDisconnect={onDisconnect}
       />
-      {selected ? (
-        <ChatPanel key={selected.id} document={selected} />
+      {documents?.some((d) => d.status === "ready") ? (
+        <ChatPanel key={selected?.id ?? "all"} document={selected ?? null} />
       ) : (
-        <main className="flex min-w-0 flex-1 items-center justify-center text-sm text-slate-500">Chapdan hujjat tanlang.</main>
+        <main className="flex min-w-0 flex-1 items-center justify-center text-sm text-slate-500">{documents === null ? "Yuklanmoqda…" : "Boshlash uchun chapdan hujjat yuklang."}</main>
       )}
     </div>
   );

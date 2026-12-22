@@ -7,7 +7,8 @@ interface Props {
   selectedId: string | null;
   uploading: string | null;
   error: string | null;
-  onSelect: (id: string) => void;
+  /** null — barcha hujjatlar bo'yicha. */
+  onSelect: (id: string | null) => void;
   onUpload: (file: File) => void;
   onDelete: (id: string) => void;
   onRefresh: () => void;
@@ -43,6 +44,17 @@ export function DocumentPanel(props: Props) {
         )}
       </div>
       <ul className="flex-1 overflow-y-auto px-2">
+        {props.documents?.some((d) => d.status === "ready") && (
+          <li className="mb-1">
+            <button
+              onClick={() => props.onSelect(null)}
+              aria-pressed={props.selectedId === null}
+              className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-slate-100 aria-pressed:bg-blue-50 aria-pressed:text-blue-900"
+            >
+              Barcha hujjatlar
+            </button>
+          </li>
+        )}
         {props.documents?.map((doc) => (
           <li key={doc.id} className="mb-1">
             <div className="flex items-center gap-1">
