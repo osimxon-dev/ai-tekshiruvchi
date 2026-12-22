@@ -38,12 +38,29 @@ describe("createGeminiChatClient", () => {
     expect(body.generationConfig).toEqual({ responseMimeType: "application/json", responseSchema: { type: "OBJECT" } });
   });
 
-  it("generateText JSON rejimisiz oddiy matn qaytaradi", async () => {
+  it("generateText JSON rejimisiz, suhbat tarixi bilan ishlaydi", async () => {
     const fetchImpl = queuedFetch(jsonResponse({ candidates: [{ content: { parts: [{ text: "Salom!" }] } }] }));
     const client = createGeminiChatClient({ apiKey: "k", model: "m", fetchImpl });
-    expect(await client.generateText({ system: "SYS", prompt: "Salom" })).toBe("Salom!");
+    expect(await client.generateText({
+      system: "SYS",
+      prompt: "Salom",
+      history: [{ role: "user", content: "a" }, { role: "assistant", content: "b" }],
+    })).toBe("Salom!");
     const body = JSON.parse((fetchImpl.mock.calls[0]![1] as RequestInit).body as string);
+    expect(body.contents.map((c: { role: string; parts: { text: string }[] }) => [c.role, c.parts[0]!.text])).toEqual([
+      ["user", "a"],
+      ["model", "b"],
+      ["user", "Salom"],
+    ]);
     expect(body.generationConfig).toEqual({});
+  });
+
+  it("faylni savoldan oldin base64 qilib yuboradi", async () => {
+    const fetchImpl = queuedFetch(jsonResponse({ candidates: [{ content: { parts: [{ text: "ok" }] } }] }));
+    const client = createGeminiChatClient({ apiKey: "k", model: "m", fetchImpl });
+    await client.generateText({ system: "", prompt: "Bu nima?", file: { mimeType: "image/jpeg", bytes: new Uint8Array([1, 2, 3]) } });
+    const body = JSON.parse((fetchImpl.mock.calls[0]![1] as RequestInit).body as string);
+    expect(body.contents[0].parts).toEqual([{ inlineData: { mimeType: "image/jpeg", data: "AQID" } }, { text: "Bu nima?" }]);
   });
 
   it("temperature berilsa yuboradi", async () => {

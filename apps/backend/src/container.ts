@@ -67,6 +67,8 @@ export function buildContainer(env: Env, logger: Logger = createLogger(env.LOG_L
     connect,
   };
 
+  const history = createHistoryService(createChatHistoryRepository(db));
+
   return {
     logger,
     authTokenSecret,
@@ -76,9 +78,9 @@ export function buildContainer(env: Env, logger: Logger = createLogger(env.LOG_L
     services,
     telegram: buildTelegram(env, logger, maxUploadBytes, {
       ...services,
-      assistant: createAssistantService({ answers: services.answers, chat }),
+      assistant: createAssistantService({ answers: services.answers, chat, history }),
       selection: createSelectionService({ users, documents }),
-      history: createHistoryService(createChatHistoryRepository(db)),
+      history,
     }),
   };
 }

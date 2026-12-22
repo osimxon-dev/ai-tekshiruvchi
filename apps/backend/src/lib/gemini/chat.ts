@@ -1,9 +1,23 @@
 import { AppError } from "../errors";
 import { geminiPost, type GeminiHttpOptions } from "./http";
 
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface MediaFile {
+  mimeType: string;
+  bytes: Uint8Array;
+}
+
 export interface TextGenerationRequest {
   system: string;
   prompt: string;
+  /** Oldingi xabarlar, eskisidan yangisiga. */
+  history?: ChatTurn[];
+  /** Savolga ilova qilingan rasm yoki audio. */
+  file?: MediaFile;
 }
 
 export interface JsonGenerationRequest extends TextGenerationRequest {
@@ -51,12 +65,21 @@ export function parseJsonText(text: string): unknown {
 }
 
 export function createGeminiChatClient(opts: GeminiChatOptions): ChatClient {
-  const generate = async ({ system, prompt }: TextGenerationRequest, config: Record<string, unknown> = {}) => {
+  const generate = async ({ system, prompt, history = [], file }: TextGenerationRequest, config: Record<string, unknown> = {}) => {
     const res = await geminiPost<GenerateContentResponse>(
       `models/${opts.model}:generateContent`,
       {
         systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        contents: [
+          ...history.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+          {
+            role: "user",
+            parts: [
+              ...(file ? [{ inlineData: { mimeType: file.mimeType, data: Buffer.from(file.bytes).toString("base64") } }] : []),
+              { text: prompt },
+            ],
+          },
+        ],
         generationConfig: {
           ...config,
           ...(opts.temperature !== undefined ? { temperature: opts.temperature } : {}),

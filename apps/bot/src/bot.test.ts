@@ -118,6 +118,50 @@ describe("savol-javob", () => {
   });
 });
 
+describe("ovozli xabar va rasm", () => {
+  const voice = (duration: number) => ({ voice: { file_id: "V1", file_unique_id: "V", duration, mime_type: "audio/ogg" } });
+  const photo = [{ file_id: "S" }, { file_id: "L" }];
+
+  it("ovoz matnga aylanadi, ko'rsatiladi va oddiy savol kabi javob oladi", async () => {
+    const t = setupBot();
+    await t.sendMessage(voice(5));
+    expect(t.services.transcribe).toHaveBeenCalledWith({ mimeType: "audio/ogg", bytes: expect.any(Uint8Array) });
+    expect(t.sent()[0]!.payload.text).toContain("Poytaxt qaysi shahar?");
+    expect(t.services.ask).toHaveBeenCalledWith(USER_ID, "Poytaxt qaysi shahar?", undefined);
+    expect(t.services.recordExchange).toHaveBeenCalledOnce();
+  });
+
+  it("nutq bo'lmasa yoki juda uzun bo'lsa — savol berilmaydi", async () => {
+    const t = setupBot();
+    t.services.transcribe.mockResolvedValue("");
+    await t.sendMessage(voice(5));
+    expect(t.lastText()).toBe(TEXT.noSpeech);
+    await t.sendMessage(voice(301));
+    expect(t.lastText()).toBe(TEXT.voiceTooLong(5));
+    expect(t.services.transcribe).toHaveBeenCalledOnce();
+    expect(t.services.ask).not.toHaveBeenCalled();
+  });
+
+  it("rasmning eng kattasi izohdagi savol bilan yuboriladi va tarixga yoziladi", async () => {
+    const t = setupBot();
+    await t.sendMessage({ photo, caption: "Bu nima?" });
+    expect(t.sent("getFile")[0]!.payload).toMatchObject({ file_id: "L" });
+    expect(t.services.askAboutImage).toHaveBeenCalledWith(USER_ID, "Bu nima?", { mimeType: "image/jpeg", bytes: expect.any(Uint8Array) });
+    expect(t.services.recordExchange).toHaveBeenCalledWith(USER_ID, "[Rasm] Bu nima?", expect.anything());
+    expect(t.lastText()).toBe("Rasmda mushuk bor.");
+  });
+
+  it("izohsiz rasmda ham javob beradi, limit rasm va ovozga ham amal qiladi", async () => {
+    const t = setupBot({ throttle: createThrottle({ windowMs: 60_000, max: 1 }) });
+    await t.sendMessage({ photo });
+    expect(t.services.askAboutImage).toHaveBeenCalledOnce();
+    await t.sendMessage({ photo });
+    await t.sendMessage(voice(5));
+    expect(t.services.askAboutImage).toHaveBeenCalledOnce();
+    expect(t.services.transcribe).not.toHaveBeenCalled();
+  });
+});
+
 describe("fayl yuborish", () => {
   it("PDF: yuklab oladi, indekslaydi, eski tanlovni bekor qiladi va holat xabarini yangilaydi", async () => {
     const t = setupBot();
@@ -334,7 +378,7 @@ describe("/clear va /connect", () => {
 });
 
 describe("boshqa xabarlar", () => {
-  it("rasm/stiker kabi xabarlarga yo'l-yo'riq beradi", async () => {
+  it("stiker kabi xabarlarga yo'l-yo'riq beradi", async () => {
     const t = setupBot();
     await t.bot.handleUpdate({
       update_id: 999,
