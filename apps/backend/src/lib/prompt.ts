@@ -26,6 +26,7 @@ export function buildRewriteSystemPrompt(script: Script): string {
   return `Foydalanuvchining oxirgi xabarini hujjatlardan qidirish uchun mustaqil savolga aylantir.
 Oldingi suhbatga ishora qilsa ("u-chi?", "nega?", "ikkinchisi"), nima haqida ekanini suhbatdan olib, savolga qo'sh.
 Avval isFollowUp ni aniqla: true — faqat xabar suhbatsiz tushunarsiz savol bo'lsa. Salom, rahmat, tasdiq, fikr, yangi mavzu yoki o'zi tushunarli savol — false.
+Nima so'ralayotgani xabarning o'zida aytilgan bo'lsa ("Oylik ijara qancha?"), bu false: suhbatdagi joy, shaxs yoki mavzuni unga qo'shma.
 isFollowUp=false bo'lsa, xabarni o'zgartirmay qaytar. Tilni saqla. Savolga javob berma.
 Savolni ${SCRIPT_NAMES[script]} yozuvida yoz, suhbat boshqa yozuvda bo'lsa ham.`;
 }
