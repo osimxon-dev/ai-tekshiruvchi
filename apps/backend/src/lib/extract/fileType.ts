@@ -5,6 +5,8 @@ export const MIME_BY_KIND: Record<SupportedExtension, string> = {
   pdf: "application/pdf",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   txt: "text/plain",
+  md: "text/markdown",
+  csv: "text/csv",
 };
 
 /** Fayl turini kengaytma va (berilsa) magic bytes bo'yicha aniqlaydi. */

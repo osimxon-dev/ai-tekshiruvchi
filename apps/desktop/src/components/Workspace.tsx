@@ -24,7 +24,7 @@ export function Workspace({ onDisconnect }: { onDisconnect: () => void }) {
   }
 
   async function upload(file: File) {
-    if (!isSupportedFile(file.name)) return setError("Faqat PDF, DOCX yoki TXT fayl yuklash mumkin.");
+    if (!isSupportedFile(file.name)) return setError("Faqat PDF, DOCX, TXT, MD yoki CSV fayl yuklash mumkin.");
     setUploading(file.name);
     setError(null);
     try {
