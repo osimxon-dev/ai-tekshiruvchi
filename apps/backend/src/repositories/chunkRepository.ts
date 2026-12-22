@@ -11,6 +11,8 @@ export interface MatchParams {
 export interface ChunkRepository {
   insertMany(chunks: NewChunk[]): Promise<void>;
   match(params: MatchParams): Promise<MatchedChunk[]>;
+  /** Hujjat matni bo'laklari, boshidan boshlab. */
+  listContents(userId: string, documentId: string, limit: number): Promise<string[]>;
 }
 
 interface MatchRow {
@@ -41,6 +43,17 @@ export function createChunkRepository(db: Db): ChunkRepository {
         const { error } = await db.from("chunks").insert(rows);
         throwIfDbError(error, "chunks.insert");
       }
+    },
+    async listContents(userId, documentId, limit) {
+      const { data, error } = await db
+        .from("chunks")
+        .select("content")
+        .eq("user_id", userId)
+        .eq("document_id", documentId)
+        .order("chunk_index", { ascending: true })
+        .limit(limit);
+      throwIfDbError(error, "chunks.listContents");
+      return ((data ?? []) as { content: string }[]).map((r) => r.content);
     },
     async match({ userId, embedding, documentIds, limit }) {
       const { data, error } = await db.rpc("match_chunks", {

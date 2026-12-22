@@ -6,10 +6,11 @@ function deps(): BotServiceDeps {
   return {
     users: { ensureTelegramUser: vi.fn(async () => USER), getById: vi.fn(async () => USER) },
     indexing: { indexDocument: vi.fn(async () => makeDocument({ status: "ready", chunkCount: 3 })) },
-    documents: { list: vi.fn(async () => []), remove: vi.fn(async () => undefined), failStale: vi.fn(async () => undefined) },
+    documents: { list: vi.fn(async () => []), remove: vi.fn(async () => undefined), failStale: vi.fn(async () => undefined), getText: vi.fn(async () => ({ name: "a", text: "b", truncated: false })) },
     assistant: {
       ask: vi.fn(async () => ({ found: false, answer: "x", sources: [] })),
       askAboutImage: vi.fn(async () => ({ found: false, answer: "x", sources: [] })),
+      summarize: vi.fn(async () => ({ found: false, answer: "x", sources: [] })),
       transcribe: vi.fn(async () => "x"),
     },
     selection: { getSelected: vi.fn(async () => null), select: vi.fn(async () => undefined) },

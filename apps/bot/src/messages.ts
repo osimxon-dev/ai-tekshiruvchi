@@ -33,7 +33,7 @@ export const TEXT = {
     `✅ «${escapeHtml(doc.name)}» tayyor${doc.pageCount ? `: ${doc.pageCount} sahifa` : ""}.\nEndi savolingizni yozing — barcha hujjatlaringizdan qidiraman.`,
   indexFailed: (reason: string) => `❌ Hujjatni indekslab bo'lmadi: ${escapeHtml(reason)}`,
   noDocuments: "Sizda hali hujjat yo'q. Boshlash uchun PDF, DOCX yoki TXT fayl yuboring.",
-  docsHeader: "<b>Hujjatlaringiz</b> \nFaqat bittasidan qidirish uchun nomini bosing (✅), yana bossangiz bekor bo'ladi. ✅ bo'lmasa, barchasidan qidiraman.",
+  docsHeader: "<b>Hujjatlaringiz</b> \nFaqat bittasidan qidirish uchun nomini bosing (✅), yana bossangiz bekor bo'ladi. ✅ bo'lmasa, barchasidan qidiraman.\n📄 — qisqacha mazmuni.",
   confirmDelete: (name: string) => `«${escapeHtml(name)}» hujjatini o'chiraymi? Bu amalni qaytarib bo'lmaydi.`,
   deleted: "🗑 Hujjat o'chirildi.",
   cancelled: "Bekor qilindi.",

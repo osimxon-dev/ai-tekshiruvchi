@@ -57,6 +57,8 @@ function setupIsolationApp() {
     insertMany: async (rows) => {
       for (const r of rows) chunks.push({ ...r, id: `c-${chunks.length + 1}` });
     },
+    listContents: async (userId, documentId) =>
+      chunks.filter((c) => c.userId === userId && c.documentId === documentId).map((c) => c.content),
     match: async ({ userId, documentIds }) =>
       chunks
         .filter((c) => c.userId === userId && (!documentIds || documentIds.includes(c.documentId)))
@@ -95,7 +97,7 @@ function setupIsolationApp() {
         logger: silentLogger,
         chunkOptions: { chunkSizeTokens: 500, overlapTokens: 50 },
       }),
-      documents: createDocumentService({ documents: docRepo, storage, logger: silentLogger }),
+      documents: createDocumentService({ documents: docRepo, chunks: chunkRepo, storage, logger: silentLogger }),
       answers: createAnswerService({ search, chat, logger: silentLogger, minSimilarity: 0.6 }),
       connect: { createCode: vi.fn(), redeemCode: vi.fn(async () => null) },
     },

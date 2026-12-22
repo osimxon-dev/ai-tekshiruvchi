@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { silentLogger } from "../lib/logger";
-import { DOC_ID, fakeDocumentRepo, fakeStorage, makeDocument, USER } from "../test/fakes";
+import { DOC_ID, fakeChunkRepo, fakeDocumentRepo, fakeStorage, makeChunk, makeDocument, USER } from "../test/fakes";
 import { createDocumentService, toDocumentDto } from "./documentService";
 
 function setup() {
-  const deps = { documents: fakeDocumentRepo(), storage: fakeStorage(), logger: silentLogger };
+  const deps = { documents: fakeDocumentRepo(), chunks: fakeChunkRepo([makeChunk({ content: "bir" }), makeChunk({ content: "ikki" })]), storage: fakeStorage(), logger: silentLogger };
   return { deps, service: createDocumentService(deps) };
 }
 
@@ -41,6 +41,15 @@ describe("documentService", () => {
     const { deps, service } = setup();
     vi.mocked(deps.storage.remove).mockRejectedValueOnce(new Error("network"));
     await expect(service.remove(USER.id, DOC_ID)).resolves.toBeUndefined();
+  });
+
+  it("getText matnni beradi; tayyor bo'lmagan yoki begona hujjatga NOT_FOUND", async () => {
+    const { deps, service } = setup();
+    vi.mocked(deps.documents.findForUser).mockResolvedValueOnce(makeDocument({ status: "ready", chunkCount: 201 }));
+    expect(await service.getText(USER.id, DOC_ID)).toEqual({ name: "qoidalar.pdf", text: "bir\n\nikki", truncated: true });
+    vi.mocked(deps.documents.findForUser).mockResolvedValueOnce(null);
+    await expect(service.getText(USER.id, DOC_ID)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(service.getText(USER.id, DOC_ID)).rejects.toMatchObject({ code: "NOT_FOUND" }); // processing
   });
 
   it("failStale 15 daqiqadan eski ishlarni yopadi va baza xatosida yiqilmaydi", async () => {

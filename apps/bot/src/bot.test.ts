@@ -293,7 +293,7 @@ describe("/docs", () => {
       .inline_keyboard;
     expect(keyboard).toHaveLength(2);
     expect(keyboard[0]![0]).toEqual({ text: "✅ mehnat-qoidalari.pdf", callback_data: `sel:${DOC_ID}` });
-    expect(keyboard[0]![1]).toEqual({ text: "🗑", callback_data: `del:${DOC_ID}` });
+    expect(keyboard[0]!.slice(1).map((k) => k.callback_data)).toEqual([`sum:${DOC_ID}`, `del:${DOC_ID}`]);
     expect(keyboard[1]![0]!.text).toBe("eslatma.txt");
     for (const row of keyboard) for (const b of row) expect(Buffer.byteLength(b.callback_data)).toBeLessThanOrEqual(64);
   });
@@ -341,6 +341,21 @@ describe("/docs", () => {
     t.services.listDocuments.mockResolvedValue(docs);
     await t.sendCallback(`sel:${DOC_ID}`);
     expect(t.logger.error).toHaveBeenCalledWith("bot: unhandled error", expect.objectContaining({ name: "GrammyError" }));
+  });
+
+  it("📄 tugmasi qisqacha mazmunni yuboradi va tarixga yozadi", async () => {
+    const t = setupBot();
+    await t.sendCallback(`sum:${DOC_ID}`);
+    expect(t.services.summarize).toHaveBeenCalledWith(USER_ID, DOC_ID);
+    expect(t.lastText()).toBe("Qisqacha mazmun.");
+    expect(t.services.recordExchange).toHaveBeenCalledOnce();
+  });
+
+  it("tugma ishidagi xato xabar bo'lib keladi", async () => {
+    const t = setupBot();
+    t.services.summarize.mockRejectedValue(Object.assign(new Error("AI band."), { code: "UPSTREAM_BUSY" }));
+    await t.sendCallback(`sum:${DOC_ID}`);
+    expect(t.lastText()).toBe("AI band.");
   });
 
   it("tanlash xatosi alert sifatida ko'rsatiladi", async () => {

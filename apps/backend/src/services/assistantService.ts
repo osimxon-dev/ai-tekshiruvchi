@@ -6,6 +6,7 @@ import {
   buildAssistantSystemPrompt,
   buildRewriteSystemPrompt,
   REWRITE_RESPONSE_SCHEMA,
+  SUMMARY_SYSTEM_PROMPT,
   TRANSCRIBE_PROMPT,
   TRANSCRIBE_RESPONSE_SCHEMA,
   TRANSCRIBE_SYSTEM_PROMPT,
@@ -20,6 +21,8 @@ export interface AssistantService {
   ask(params: AskParams): Promise<ChatResponse>;
   /** Rasm haqidagi savol. Hujjatlardan qidirilmaydi. */
   askAboutImage(userId: string, question: string, image: MediaFile): Promise<ChatResponse>;
+  /** Hujjatning qisqacha mazmuni. */
+  summarize(userId: string, documentId: string): Promise<ChatResponse>;
   /** Ovozli xabar matni; nutq bo'lmasa bo'sh satr. */
   transcribe(audio: MediaFile): Promise<string>;
 }
@@ -34,7 +37,7 @@ export function createAssistantService(deps: {
   answers: AnswerService;
   chat: ChatClient;
   history: Pick<HistoryService, "recent">;
-  documents: Pick<DocumentService, "list">;
+  documents: Pick<DocumentService, "list" | "getText">;
 }): AssistantService {
   const general = async (prompt: string, history: ChatTurn[], file?: MediaFile): Promise<ChatResponse> => {
     const answer = await deps.chat.generateText({
@@ -62,6 +65,12 @@ export function createAssistantService(deps: {
 
   return {
     askAboutImage: async (userId, question, image) => general(question, await deps.history.recent(userId), image),
+    async summarize(userId, documentId) {
+      const { name, text, truncated } = await deps.documents.getText(userId, documentId);
+      const answer = await deps.chat.generateText({ system: SUMMARY_SYSTEM_PROMPT, prompt: `<hujjat nomi="${name}">\n${text}\n</hujjat>` });
+      const note = truncated ? "\n\nHujjat juda uzun, shuning uchun faqat boshi o'qildi." : "";
+      return { found: false, answer: `📄 ${name}\n\n${answer.trim()}${note}`, sources: [] };
+    },
     async transcribe(audio) {
       const raw = await deps.chat.generateJson({
         system: TRANSCRIBE_SYSTEM_PROMPT,

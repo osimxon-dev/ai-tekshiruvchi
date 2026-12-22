@@ -31,6 +31,7 @@ export function fakeServices(): { [K in keyof BotServices]: ReturnType<typeof vi
     selectDocument: vi.fn(async () => undefined),
     ask: vi.fn(async () => ({ found: false, answer: "Bu savolga javob hujjatda topilmadi.", sources: [] })),
     askAboutImage: vi.fn(async () => ({ found: false, answer: "Rasmda mushuk bor.", sources: [] })),
+    summarize: vi.fn(async () => ({ found: false, answer: "Qisqacha mazmun.", sources: [] })),
     transcribe: vi.fn(async () => "Poytaxt qaysi shahar?"),
     recordExchange: vi.fn(async () => undefined),
     clearHistory: vi.fn(async () => undefined),
