@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { errorCode, userMessageFor } from "./errors";
 import { downloadTelegramFile, FileDownloadError, FileTooLargeError, isSupportedFileBytes, isSupportedFileName } from "./files";
-import { escapeHtml, formatAnswer, formatDocumentLine, splitText, TEXT, truncate } from "./messages";
+import { escapeHtml } from "./markdown";
+import { formatAnswer, formatDocumentLine, splitText, TEXT, truncate } from "./messages";
 import { createThrottle } from "./throttle";
 import { makeDoc } from "./test/harness";
 
