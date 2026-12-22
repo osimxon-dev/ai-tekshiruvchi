@@ -22,7 +22,7 @@ function Message({ message }: { message: ChatMessage }) {
       {response.sources.length > 0 && (
         <div className="mt-2 border-t border-slate-100 pt-2 text-xs text-slate-600">
           {uniqueSources(response.sources).map((source) => (
-            <details key={source.chunkIndex} className="mt-1">
+            <details key={`${source.documentId}-${source.chunkIndex}`} className="mt-1">
               <summary className="cursor-pointer">Manba: {formatSource(source)}</summary>
               <p className="mt-1 whitespace-pre-wrap text-slate-500">{source.snippet}</p>
             </details>
@@ -33,7 +33,7 @@ function Message({ message }: { message: ChatMessage }) {
   );
 }
 
-export function ChatPanel({ document }: { document: DocumentDto }) {
+export function ChatPanel({ document }: { document: DocumentDto | null }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
@@ -46,7 +46,7 @@ export function ChatPanel({ document }: { document: DocumentDto }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    const parsed = chatRequestSchema.safeParse({ question, documentIds: [document.id] });
+    const parsed = chatRequestSchema.safeParse({ question, documentIds: document ? [document.id] : undefined });
     if (!parsed.success) return setMessages((m) => [...m, { role: "error", text: parsed.error.issues[0]!.message }]);
     setMessages((m) => [...m, { role: "user", text: parsed.data.question }]);
     setQuestion("");
@@ -63,10 +63,10 @@ export function ChatPanel({ document }: { document: DocumentDto }) {
 
   return (
     <main className="flex min-w-0 flex-1 flex-col">
-      <header className="truncate border-b border-slate-200 bg-white px-4 py-3 text-sm font-medium">{document.name}</header>
+      <header className="truncate border-b border-slate-200 bg-white px-4 py-3 text-sm font-medium">{document?.name ?? "Barcha hujjatlar"}</header>
       <div className="flex-1 overflow-y-auto p-4">
         {messages.length === 0 && (
-          <p className="text-sm text-slate-500">Hujjat bo'yicha savol bering — lotin yoki kirill yozuvida.</p>
+          <p className="text-sm text-slate-500">{document ? "Shu hujjat" : "Barcha hujjatlaringiz"} bo'yicha savol bering — lotin yoki kirill yozuvida.</p>
         )}
         <ul className="flex flex-col gap-3 text-sm">
           {messages.map((message, i) => (
