@@ -30,6 +30,7 @@ export interface BotServices {
   /** documentIds berilmasa — barcha hujjatlar; hujjatda bo'lmasa umumiy bilimdan javob (found=false). */
   ask(userId: string, question: string, documentIds?: string[]): Promise<ChatResponse>;
   askAboutImage(userId: string, question: string, image: MediaFile): Promise<ChatResponse>;
+  summarize(userId: string, documentId: string): Promise<ChatResponse>;
   /** Ovozli xabar matni; nutq bo'lmasa bo'sh satr. */
   transcribe(audio: MediaFile): Promise<string>;
   recordExchange(userId: string, question: string, response: ChatResponse): Promise<void>;

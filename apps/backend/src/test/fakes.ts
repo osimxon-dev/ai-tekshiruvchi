@@ -58,7 +58,7 @@ export function fakeDocumentRepo(): DocumentRepository {
 }
 
 export function fakeChunkRepo(matches: MatchedChunk[] = []): ChunkRepository {
-  return { insertMany: vi.fn(async () => undefined), match: vi.fn(async () => matches) };
+  return { insertMany: vi.fn(async () => undefined), match: vi.fn(async () => matches), listContents: vi.fn(async () => matches.map((m) => m.content)) };
 }
 
 export function fakeStorage(): StorageRepository {

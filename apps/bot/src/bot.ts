@@ -50,6 +50,7 @@ export function buildDocsKeyboard(docs: DocumentDto[], selectedId: string | null
       .slice(0, MAX_DOCS_IN_LIST)
       .map((doc) => [
         InlineKeyboard.text(formatDocumentLine(doc, doc.id === selectedId), `sel:${doc.id}`),
+        InlineKeyboard.text("📄", `sum:${doc.id}`),
         InlineKeyboard.text("🗑", `del:${doc.id}`),
       ]),
   );
@@ -75,8 +76,8 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
         name: error instanceof Error ? error.name : typeof error,
       });
       try {
-        if (ctx.callbackQuery) await ctx.answerCallbackQuery({ text: userMessageFor(error), show_alert: true });
-        else if (ctx.chat) await ctx.reply(userMessageFor(error));
+        if (ctx.chat) await ctx.reply(userMessageFor(error)); // tugma so'rovi allaqachon yopilgan bo'lishi mumkin, shuning uchun xabar
+        if (ctx.callbackQuery) await ctx.answerCallbackQuery();
       } catch {
         // javob yuborib bo'lmasa ham jarayon to'xtamasin
       }
@@ -169,7 +170,8 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     if (await throttled(ctx)) return;
 
     const status = await ctx.reply(TEXT.indexing(name), HTML);
-    const edit = (text: string) => safeEdit(() => ctx.api.editMessageText(ctx.chat.id, status.message_id, text, HTML));
+    const edit = (text: string, reply_markup?: InlineKeyboard) =>
+      safeEdit(() => ctx.api.editMessageText(ctx.chat.id, status.message_id, text, { ...HTML, reply_markup }));
     try {
       const bytes = await download(ctx, doc.file_id);
       if (!isSupportedFileBytes(name, bytes)) {
@@ -179,7 +181,7 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
       const indexed = await services.indexDocument(ctx.appUser.id, { name, mimeType: doc.mime_type ?? "", bytes });
       // Eski tanlov qolsa, yangi hujjat qidiruvdan chetda qolardi.
       await services.selectDocument(ctx.appUser.id, null);
-      await edit(TEXT.indexed(indexed));
+      await edit(TEXT.indexed(indexed), new InlineKeyboard().text("📄 Qisqacha mazmuni", `sum:${indexed.id}`));
     } catch (err) {
       logger.warn("bot: indexing failed", { code: errorCode(err) });
       await edit(TEXT.indexFailed(userMessageFor(err)));
@@ -196,6 +198,15 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     }
     await ctx.answerCallbackQuery({ text: deselect ? "Barcha hujjatlar" : "✅ Tanlandi" });
     await sendDocList(ctx, true);
+  });
+
+  bot.callbackQuery(new RegExp(`^sum:(${UUID})$`), async (ctx) => {
+    await ctx.answerCallbackQuery();
+    if (await throttled(ctx)) return;
+    await withTyping(ctx, async () => {
+      const response = await services.summarize(ctx.appUser.id, ctx.match[1]!);
+      await sendAnswer(ctx, "Hujjatning qisqacha mazmunini ayt", response);
+    });
   });
 
   bot.callbackQuery(new RegExp(`^del:(${UUID})$`), async (ctx) => {

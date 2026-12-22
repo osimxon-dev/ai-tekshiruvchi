@@ -8,7 +8,7 @@ const question = { userId: USER.id, question: "Poytaxt qaysi shahar?" };
 
 const turns = [{ role: "user" as const, content: "Salom" }, { role: "assistant" as const, content: "Salom!" }];
 const history = { recent: vi.fn(async () => turns) };
-const documents = { list: vi.fn(async () => [toDocumentDto(makeDocument({ status: "ready" }))]) };
+const documents = { list: vi.fn(async () => [toDocumentDto(makeDocument({ status: "ready" }))]), getText: vi.fn(async () => ({ name: "a.pdf", text: "matn", truncated: true })) };
 const notFound = { found: false, answer: "topilmadi", sources: [] };
 
 describe("assistantService.ask", () => {
@@ -76,10 +76,19 @@ describe("davom savoli", () => {
     const answers = { ask: vi.fn() };
     const chat = fakeChat({}, "umumiy");
     const list = async () => [toDocumentDto(makeDocument({ status: "processing" }))];
-    const service = createAssistantService({ answers, chat, history, documents: { list } });
+    const service = createAssistantService({ answers, chat, history, documents: { ...documents, list } });
     expect((await service.ask(ask("Salom"))).answer).toBe("umumiy");
     expect(answers.ask).not.toHaveBeenCalled();
     expect(chat.generateJson).not.toHaveBeenCalled();
+  });
+});
+
+describe("summarize", () => {
+  it("hujjat matnidan xulosa qiladi va kesilgan bo'lsa aytadi", async () => {
+    const chat = fakeChat({}, "Xulosa.");
+    const res = await createAssistantService({ answers: { ask: vi.fn() }, chat, history, documents }).summarize(USER.id, "d");
+    expect(chat.generateText).toHaveBeenCalledWith(expect.objectContaining({ prompt: expect.stringContaining("matn") }));
+    expect(res.answer).toMatch(/a\.pdf[^]*Xulosa\.[^]*faqat boshi/);
   });
 });
 
