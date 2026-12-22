@@ -6,3 +6,4 @@ export { escapeHtml } from "./markdown";
 export { formatAnswer, TEXT } from "./messages";
 export { userMessageFor } from "./errors";
 export type { BotLogger, BotServices, BotUser, IncomingFile } from "./types";
+export { BOT_COMMANDS } from "./commands";

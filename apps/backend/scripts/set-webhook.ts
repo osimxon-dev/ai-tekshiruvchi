@@ -7,16 +7,9 @@
  *
  * Token va secret ekranga chiqarilmaydi.
  */
+import { BOT_COMMANDS } from "@hujjat/bot";
 import { Api } from "grammy";
 import { loadEnv, publicBaseUrl, TELEGRAM_WEBHOOK_PATH } from "../src/config/env";
-
-const COMMANDS = [
-  { command: "start", description: "Qo'llanma" },
-  { command: "docs", description: "Hujjatlar: tanlash va o'chirish" },
-  { command: "clear", description: "Suhbatni tozalash" },
-  { command: "connect", description: "Desktop ilovani ulash kodi" },
-  { command: "help", description: "Yordam" },
-];
 
 async function main() {
   const env = loadEnv();
@@ -37,7 +30,7 @@ async function main() {
       drop_pending_updates: true,
       max_connections: 10,
     });
-    await api.setMyCommands(COMMANDS);
+    await api.setMyCommands(BOT_COMMANDS);
     console.log(`Webhook o'rnatildi: ${url}`);
   }
 

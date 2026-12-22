@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { BOT_COMMANDS } from "./commands";
 import { TEXT } from "./messages";
 import { createThrottle } from "./throttle";
 import { CHAT_ID, DOC_ID, makeDoc, setupBot, TOKEN, USER_ID } from "./test/harness";
@@ -25,6 +26,14 @@ describe("/start va umumiy", () => {
     await t.sendText("/start", { id: -100, type: "group", title: "G" });
     expect(t.calls).toHaveLength(0);
     expect(t.services.ensureUser).not.toHaveBeenCalled();
+  });
+
+  it("menyudagi har bir buyruq botda bor", async () => {
+    for (const { command } of BOT_COMMANDS) {
+      const t = setupBot();
+      await t.sendText(`/${command}`);
+      expect(t.lastText()).not.toBe(TEXT.unknownCommand);
+    }
   });
 
   it("noma'lum buyruq — yordam xabari", async () => {
