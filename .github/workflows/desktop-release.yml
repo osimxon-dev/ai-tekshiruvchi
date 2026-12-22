@@ -59,8 +59,9 @@ jobs:
         with:
           projectPath: apps/desktop
           tauriScript: pnpm tauri
-          tagName: ${{ github.ref_name }}
+          # Qo'lda (tag'siz) ishga tushirilsa faqat yig'ib tekshiradi, reliz yaratmaydi
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           releaseName: "Hujjat Yordamchi desktop ${{ github.ref_name }}"
-          releaseBody: "Linux (.deb), Windows (.msi/.exe) va macOS (.dmg) paketlari. O'rnatish qo'llanmasi: README."
+          releaseBody: "Linux (.deb), Windows (.exe) va macOS (.dmg) paketlari. O'rnatish qo'llanmasi: README."
           releaseDraft: true
           prerelease: false

@@ -40,11 +40,11 @@ Desktop ilova esa **faqat hujjatdan** javob beradi: topilmasa, "topilmadi" deydi
 | `/connect` | Desktop ilovani ulash uchun 6 xonali kod (10 daqiqa amal qiladi) |
 
 ### Desktop ilova
-Desktop ilova Tauri + React bilan yozilgan. Linux uchun tayyor `.deb` paket: [v0.1.0 relizi](https://github.com/osimxon-dev/ai-tekshiruvchi/releases/tag/v0.1.0).
+Desktop ilova Tauri + React bilan yozilgan. Tayyor paketlar (Linux `.deb`, Windows `.exe`, macOS `.dmg`): [oxirgi reliz](https://github.com/osimxon-dev/ai-tekshiruvchi/releases/latest).
 
 ```bash
 # Yuklab olgan fayl joylashgan papkada:
-sudo apt install ./hujjat-yordamchi_0.1.0_amd64.deb
+sudo apt install ./Hujjat.Yordamchi_*_amd64.deb
 ```
 
 Linux'da WebKit 4.1 kerak (`libwebkit2gtk-4.1`). O'rnatgach, menyudan **Hujjat Yordamchi** ni oching.
