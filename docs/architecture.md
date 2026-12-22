@@ -63,7 +63,8 @@ Supabase va Gemini o'rniga soxta (fake) obyektlar ishlatiladi. API kalitlarsiz t
 - Moslashtirgich `apps/backend/src/telegram/botServices.ts` da: bot servislarni HTTP orqali emas,
   to'g'ridan-to'g'ri (bitta jarayonda) chaqiradi.
 - **Assistent:** `assistantService` avval yuqoridagi qat'iy hujjat javobini so'raydi (tanlangan hujjat yoki
-  barchasi). Topilmasa, umumiy bilimdan manbasiz javob beradi (`found=false`). `/api/chat` va desktop
+  barchasi). Topilmasa, umumiy bilimdan manbasiz javob beradi (`found=false`) va oxirgi 10 ta
+  xabarni (`chat_messages`) hisobga oladi. Hujjat qidiruvi tarixni ko'rmaydi. `/api/chat` va desktop
   qat'iy rejimda qoladi: u yerda umumiy javob yo'q.
 - **Webhook:** secret tekshiriladi, keyin darhol 200 qaytadi va update fonda qayta ishlanadi. Telegram
   ~10 soniyadan keyin update'ni qayta yuboradi, Gemini javobi esa undan uzoq bo'lishi mumkin.

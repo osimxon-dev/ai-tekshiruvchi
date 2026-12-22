@@ -15,6 +15,7 @@ export const TEXT = {
     "<b>Assalomu alaykum! Men AI yordamchiman.</b>",
     "",
     "• Istalgan savolni yozing: tushuntiraman, matn yozaman, tarjima qilaman.",
+    "• Suhbatning oxirgi xabarlarini eslab qolaman, davomini so'rayvering. Yangi mavzu uchun /clear.",
     "• PDF, DOCX yoki TXT fayl yuboring — savollaringizga barcha hujjatlaringizdan javob qidiraman.",
     "• 📎 Manba ko'rsatilgan javob hujjatdan olingan. Manbasiz javob — umumiy bilimdan, unda xato bo'lishi mumkin.",
     "",
