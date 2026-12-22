@@ -87,6 +87,21 @@ describe("savol-javob", () => {
     expect(t.services.ask).toHaveBeenCalledWith(USER_ID, "Savol?", undefined);
   });
 
+  it("javob qilib yozilgan savolga o'sha xabar (yoki ajratilgan qismi) qo'shiladi", async () => {
+    const t = setupBot();
+    await t.sendMessage({ text: "Bu nima degani?", reply_to_message: { text: "Neustoyka 0,5%" } });
+    expect(t.services.ask).toHaveBeenLastCalledWith(USER_ID, expect.stringMatching(/^Bu nima degani\?[^]*«Neustoyka 0,5%»$/), undefined);
+    await t.sendMessage({ text: "Bu-chi?", quote: { text: "0,5%" }, reply_to_message: { text: "Neustoyka 0,5%" } });
+    expect(t.services.ask).toHaveBeenLastCalledWith(USER_ID, expect.stringContaining("«0,5%»"), undefined);
+  });
+
+  it("rasmga javob qilib yozilgan savol o'sha rasm haqida", async () => {
+    const t = setupBot();
+    await t.sendMessage({ text: "Narxi qancha?", reply_to_message: { photo: [{ file_id: "S" }, { file_id: "L" }] } });
+    expect(t.services.askAboutImage).toHaveBeenCalledWith(USER_ID, "Narxi qancha?", expect.anything());
+    expect(t.services.ask).not.toHaveBeenCalled();
+  });
+
   it("backend AppError xabari foydalanuvchiga o'zbekcha ko'rsatiladi", async () => {
     const t = setupBot();
     t.services.getSelectedDocument.mockResolvedValue(makeDoc());
