@@ -23,6 +23,7 @@ export interface ApiClient {
   connect(code: string): Promise<ConnectResponse>;
   listDocuments(): Promise<DocumentDto[]>;
   uploadDocument(file: File): Promise<DocumentDto>;
+  deleteDocument(id: string): Promise<void>;
   ask(request: ChatRequest): Promise<ChatResponse>;
 }
 
@@ -67,6 +68,9 @@ export function createApiClient(deps: ApiClientDeps): ApiClient {
       const form = new FormData();
       form.append("file", file);
       return json<DocumentDto>("/api/documents", { method: "POST", body: form });
+    },
+    async deleteDocument(id) {
+      await send(`/api/documents/${encodeURIComponent(id)}`, { method: "DELETE" });
     },
     ask: (request) => json<ChatResponse>("/api/chat", post(request)),
   };

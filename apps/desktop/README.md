@@ -37,4 +37,4 @@ cargo test -- --ignored
 ```
 
 ## Hozircha yo'q
-Papka sinxroni, hujjatni o'chirish (botda `/docs`), chat tarixini saqlash (ilova yopilsa yoki boshqa hujjat tanlansa tozalanadi).
+Papka sinxroni, chat tarixini saqlash (ilova yopilsa yoki boshqa hujjat tanlansa tozalanadi).

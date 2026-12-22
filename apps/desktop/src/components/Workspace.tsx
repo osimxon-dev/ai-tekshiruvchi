@@ -38,6 +38,17 @@ export function Workspace({ onDisconnect }: { onDisconnect: () => void }) {
     }
   }
 
+  async function remove(id: string) {
+    setError(null);
+    try {
+      await api.deleteDocument(id);
+      setDocuments((list) => (list ?? []).filter((d) => d.id !== id));
+      setSelectedId((selected) => (selected === id ? null : selected));
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
   const selected = documents?.find((d) => d.id === selectedId);
 
   useEffect(() => {
@@ -53,6 +64,7 @@ export function Workspace({ onDisconnect }: { onDisconnect: () => void }) {
         error={error}
         onSelect={setSelectedId}
         onUpload={(file) => void upload(file)}
+        onDelete={(id) => void remove(id)}
         onRefresh={() => void refresh()}
         onDisconnect={onDisconnect}
       />

@@ -44,6 +44,13 @@ describe("apiClient", () => {
     expect((sent().init.body as FormData).get("file")).toBeInstanceOf(File);
   });
 
+  it("hujjatni o'chiradi (204, tanasiz javob)", async () => {
+    const { api, sent } = setup(new Response(null, { status: 204 }));
+    await expect(api.deleteDocument("d-1")).resolves.toBeUndefined();
+    expect(sent().url).toBe("https://example.test/api/documents/d-1");
+    expect(sent().init.method).toBe("DELETE");
+  });
+
   it("server xabarini xatoga aylantiradi va 401 da onUnauthorized chaqiradi", async () => {
     const { api, onUnauthorized } = setup(json({ error: { code: "UNAUTHORIZED", message: "Eskirgan" } }, 401));
     await expect(api.listDocuments()).rejects.toMatchObject({ message: "Eskirgan", status: 401, code: "UNAUTHORIZED" });
