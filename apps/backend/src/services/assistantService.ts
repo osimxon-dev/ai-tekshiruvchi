@@ -1,9 +1,18 @@
 import type { ChatResponse } from "@hujjat/shared";
 import { z } from "zod";
 import { AppError } from "../lib/errors";
-import type { ChatClient, MediaFile } from "../lib/gemini/chat";
-import { buildAssistantSystemPrompt, TRANSCRIBE_PROMPT, TRANSCRIBE_RESPONSE_SCHEMA, TRANSCRIBE_SYSTEM_PROMPT } from "../lib/prompt";
+import type { ChatClient, ChatTurn, MediaFile } from "../lib/gemini/chat";
+import {
+  buildAssistantSystemPrompt,
+  buildRewriteSystemPrompt,
+  REWRITE_RESPONSE_SCHEMA,
+  TRANSCRIBE_PROMPT,
+  TRANSCRIBE_RESPONSE_SCHEMA,
+  TRANSCRIBE_SYSTEM_PROMPT,
+} from "../lib/prompt";
+import { detectScript } from "../lib/transliterate";
 import type { AnswerService, AskParams } from "./answerService";
+import type { DocumentService } from "./documentService";
 import type { HistoryService } from "./historyService";
 
 export interface AssistantService {
@@ -15,25 +24,44 @@ export interface AssistantService {
   transcribe(audio: MediaFile): Promise<string>;
 }
 
+/** Bundan uzun savol odatda o'zi tushunarli bo'ladi: qayta yozishga Gemini chaqiruvi sarflanmaydi. */
+const FOLLOW_UP_MAX_CHARS = 80;
+
+const rewriteSchema = z.object({ question: z.string().trim().min(2).max(2000) });
 const transcriptSchema = z.object({ hasSpeech: z.boolean(), text: z.string() });
 
 export function createAssistantService(deps: {
   answers: AnswerService;
   chat: ChatClient;
   history: Pick<HistoryService, "recent">;
+  documents: Pick<DocumentService, "list">;
 }): AssistantService {
-  const general = async (userId: string, prompt: string, file?: MediaFile): Promise<ChatResponse> => {
+  const general = async (prompt: string, history: ChatTurn[], file?: MediaFile): Promise<ChatResponse> => {
     const answer = await deps.chat.generateText({
       system: buildAssistantSystemPrompt(new Date()),
       prompt,
-      history: await deps.history.recent(userId),
+      history,
       file,
     });
     return { found: false, answer, sources: [] };
   };
 
+  /** "Aholisi-chi?" kabi davom savolini qidiruv uchun to'liq shaklga keltiradi. */
+  const standalone = async (question: string, history: ChatTurn[]): Promise<string> => {
+    if (history.length === 0 || question.length > FOLLOW_UP_MAX_CHARS) return question;
+    const parsed = await deps.chat
+      .generateJson({
+        system: buildRewriteSystemPrompt(detectScript(question)),
+        prompt: question,
+        history,
+        schema: REWRITE_RESPONSE_SCHEMA,
+      })
+      .then(rewriteSchema.safeParse, () => null); // yordamchi qadam: ishlamasa asl savol bilan davom etamiz
+    return parsed?.success ? parsed.data.question : question;
+  };
+
   return {
-    askAboutImage: general,
+    askAboutImage: async (userId, question, image) => general(question, await deps.history.recent(userId), image),
     async transcribe(audio) {
       const raw = await deps.chat.generateJson({
         system: TRANSCRIBE_SYSTEM_PROMPT,
@@ -48,11 +76,16 @@ export function createAssistantService(deps: {
       return parsed.data.hasSpeech && text !== TRANSCRIBE_PROMPT ? text : "";
     },
     async ask(params) {
-      // shortcut: hujjat qidiruvi suhbatni hisobga olmaydi ("u-chi?" topilmaydi), kerak bo'lsa savolni avval to'liq shaklga keltirish.
-      const fromDocuments = await deps.answers.ask(params);
-      if (fromDocuments.found) return fromDocuments;
-
-      return general(params.userId, params.question);
+      const [history, documents] = await Promise.all([
+        deps.history.recent(params.userId),
+        deps.documents.list(params.userId),
+      ]);
+      if (documents.some((d) => d.status === "ready")) {
+        const question = await standalone(params.question, history);
+        const fromDocuments = await deps.answers.ask({ ...params, question });
+        if (fromDocuments.found) return fromDocuments;
+      }
+      return general(params.question, history);
     },
   };
 }

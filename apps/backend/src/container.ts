@@ -83,7 +83,7 @@ export function buildContainer(env: Env, logger: Logger = createLogger(env.LOG_L
     services,
     telegram: buildTelegram(env, logger, maxUploadBytes, {
       ...services,
-      assistant: createAssistantService({ answers: services.answers, chat, history }),
+      assistant: createAssistantService({ answers: services.answers, chat, history, documents: services.documents }),
       selection: createSelectionService({ users, documents }),
       history,
     }),
