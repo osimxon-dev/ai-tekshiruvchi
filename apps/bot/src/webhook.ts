@@ -31,10 +31,16 @@ export function createWebhookProcessor(
     return ready;
   };
 
+  /** Har foydalanuvchining oxirgi ishi: keyingi xabari shundan keyin boshlanadi. */
+  const tails = new Map<number, Promise<void>>();
+
   return {
     submit(update) {
       if (!deduper.firstSeen(update.update_id)) return null;
-      return ensureReady()
+      const userId = (update.message ?? update.callback_query)?.from?.id;
+      const previous = (userId !== undefined && tails.get(userId)) || Promise.resolve();
+      const task = previous
+        .then(ensureReady)
         .then(() => bot.handleUpdate(update))
         .catch((err: unknown) => {
           logger.error("bot: update processing failed", {
@@ -42,6 +48,13 @@ export function createWebhookProcessor(
             name: err instanceof Error ? err.name : typeof err,
           });
         });
+      if (userId !== undefined) {
+        tails.set(userId, task);
+        void task.then(() => {
+          if (tails.get(userId) === task) tails.delete(userId);
+        });
+      }
+      return task;
     },
   };
 }

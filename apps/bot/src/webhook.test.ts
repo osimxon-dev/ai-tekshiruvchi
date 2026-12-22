@@ -27,6 +27,26 @@ describe("createWebhookProcessor", () => {
     expect(bot.init).toHaveBeenCalledTimes(1); // getMe faqat bir marta
   });
 
+  it("bir foydalanuvchining xabarlari navbat bilan, boshqalarniki parallel ishlanadi", async () => {
+    const bot = fakeBot();
+    const log: string[] = [];
+    let release = () => {};
+    bot.handleUpdate.mockImplementation((async (u: { update_id: number }) => {
+      log.push(`start ${u.update_id}`);
+      if (u.update_id === 1) await new Promise<void>((r) => (release = r));
+      log.push(`end ${u.update_id}`);
+    }) as never);
+    const p = createWebhookProcessor(bot as never, logger());
+    const from = (id: number, user: number) => ({ update_id: id, message: { from: { id: user } } }) as never;
+    const first = p.submit(from(1, 7));
+    const second = p.submit(from(2, 7));
+    await p.submit(from(3, 8));
+    expect(log).toEqual(["start 1", "start 3", "end 3"]);
+    release();
+    await Promise.all([first, second]);
+    expect(log.slice(3)).toEqual(["end 1", "start 2", "end 2"]);
+  });
+
   it("xato fon jarayonini yiqitmaydi va logga (tafsilotsiz) yoziladi", async () => {
     const bot = fakeBot();
     bot.handleUpdate.mockRejectedValue(new Error("token 123:ABC ichida"));
