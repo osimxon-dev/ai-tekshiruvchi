@@ -1,5 +1,5 @@
 import { chatRequestSchema, type DocumentDto } from "@hujjat/shared";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import { errorMessage } from "../lib/api";
 import { formatSource, uniqueSources, type ChatMessage } from "../lib/chat";
 import { api } from "../lib/client";
@@ -33,8 +33,14 @@ function Message({ message }: { message: ChatMessage }) {
   );
 }
 
-export function ChatPanel({ document }: { document: DocumentDto | null }) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+interface Props {
+  document: DocumentDto | null;
+  /** Suhbat Workspace'da turadi: hujjat almashtirilganda ham saqlanadi va kechikkan javob yo'qolmaydi. */
+  messages: ChatMessage[];
+  setMessages: Dispatch<SetStateAction<ChatMessage[]>>;
+}
+
+export function ChatPanel({ document, messages, setMessages }: Props) {
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
