@@ -146,7 +146,8 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
         return;
       }
       const indexed = await services.indexDocument(ctx.appUser.id, { name, mimeType: doc.mime_type ?? "", bytes });
-      await services.selectDocument(ctx.appUser.id, indexed.id);
+      // Eski tanlov qolsa, yangi hujjat qidiruvdan chetda qolardi.
+      await services.selectDocument(ctx.appUser.id, null);
       await edit(TEXT.indexed(indexed));
     } catch (err) {
       logger.warn("bot: indexing failed", { code: errorCode(err) });
@@ -155,12 +156,14 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   });
 
   bot.callbackQuery(new RegExp(`^sel:(${UUID})$`), async (ctx) => {
+    const id = ctx.match[1]!;
+    const deselect = (await services.getSelectedDocument(ctx.appUser.id))?.id === id;
     try {
-      await services.selectDocument(ctx.appUser.id, ctx.match[1]!);
+      await services.selectDocument(ctx.appUser.id, deselect ? null : id);
     } catch (err) {
       return void (await ctx.answerCallbackQuery({ text: userMessageFor(err), show_alert: true }));
     }
-    await ctx.answerCallbackQuery({ text: "✅ Tanlandi" });
+    await ctx.answerCallbackQuery({ text: deselect ? "Barcha hujjatlar" : "✅ Tanlandi" });
     await sendDocList(ctx, true);
   });
 
@@ -195,25 +198,18 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   bot.on("message:text", async (ctx) => {
     const question = ctx.message.text.trim();
     if (question.startsWith("/")) return void (await ctx.reply(TEXT.unknownCommand));
-    if (question.length < 2 || question.length > 2000) {
-      return void (await ctx.reply("Savol 2 dan 2000 belgigacha bo'lishi kerak."));
-    }
     if (await throttled(ctx)) return;
 
-    const selected = await services.getSelectedDocument(ctx.appUser.id);
-    if (!selected) {
-      const docs = await services.listDocuments(ctx.appUser.id);
-      return void (await ctx.reply(docs.length > 0 ? TEXT.selectFirst : TEXT.noDocuments));
-    }
     await ctx.replyWithChatAction("typing");
-    const response = await services.ask(ctx.appUser.id, question, [selected.id]);
-    await ctx.reply(formatAnswer(response), HTML);
+    const selected = await services.getSelectedDocument(ctx.appUser.id);
+    const response = await services.ask(ctx.appUser.id, question, selected ? [selected.id] : undefined);
+    for (const message of formatAnswer(response)) await ctx.reply(message, HTML);
     await services.recordExchange(ctx.appUser.id, question, response).catch((err: unknown) => {
       logger.warn("bot: history save failed", { code: errorCode(err) });
     });
   });
 
-  bot.on("message", (ctx) => ctx.reply("Menga PDF, DOCX yoki TXT fayl yoki savol matnini yuboring. Yordam: /help"));
+  bot.on("message", (ctx) => ctx.reply("Hozircha faqat matn va PDF, DOCX yoki TXT fayllarni tushunaman. Yordam: /help"));
 
   return bot;
 }

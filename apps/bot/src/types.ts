@@ -24,7 +24,8 @@ export interface BotServices {
   getSelectedDocument(userId: string): Promise<DocumentDto | null>;
   /** Egalik backend'da tekshiriladi; null — tanlovni bekor qilish. */
   selectDocument(userId: string, documentId: string | null): Promise<void>;
-  ask(userId: string, question: string, documentIds: string[]): Promise<ChatResponse>;
+  /** documentIds berilmasa — barcha hujjatlar; hujjatda bo'lmasa umumiy bilimdan javob (found=false). */
+  ask(userId: string, question: string, documentIds?: string[]): Promise<ChatResponse>;
   recordExchange(userId: string, question: string, response: ChatResponse): Promise<void>;
   clearHistory(userId: string): Promise<void>;
   createConnectCode(userId: string): Promise<{ code: string; expiresAt: Date }>;

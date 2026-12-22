@@ -7,7 +7,7 @@ function deps(): BotServiceDeps {
     users: { ensureTelegramUser: vi.fn(async () => USER), getById: vi.fn(async () => USER) },
     indexing: { indexDocument: vi.fn(async () => makeDocument({ status: "ready", chunkCount: 3 })) },
     documents: { list: vi.fn(async () => []), remove: vi.fn(async () => undefined) },
-    answers: { ask: vi.fn(async () => ({ found: false, answer: "x", sources: [] })) },
+    assistant: { ask: vi.fn(async () => ({ found: false, answer: "x", sources: [] })) },
     selection: { getSelected: vi.fn(async () => null), select: vi.fn(async () => undefined) },
     history: { recordExchange: vi.fn(async () => undefined), clear: vi.fn(async () => undefined) },
     connect: { createCode: vi.fn(async () => ({ code: "123456", expiresAt: new Date(0) })), redeemCode: vi.fn(async () => USER.id) },
@@ -25,9 +25,9 @@ describe("createBotServices", () => {
     expect(doc).not.toHaveProperty("storagePath");
   });
 
-  it("savolni documentIds bilan javob servisiga uzatadi", async () => {
+  it("savolni documentIds bilan yordamchiga uzatadi", async () => {
     const d = deps();
     await createBotServices(d).ask(USER.id, "Savol?", ["doc-1"]);
-    expect(d.answers.ask).toHaveBeenCalledWith({ userId: USER.id, question: "Savol?", documentIds: ["doc-1"] });
+    expect(d.assistant.ask).toHaveBeenCalledWith({ userId: USER.id, question: "Savol?", documentIds: ["doc-1"] });
   });
 });

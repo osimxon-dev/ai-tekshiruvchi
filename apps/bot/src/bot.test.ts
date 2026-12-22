@@ -65,18 +65,10 @@ describe("savol-javob", () => {
     expect(t.lastText()).toContain("&lt;script&gt;alert(1)&lt;/script&gt; &amp; boshqa");
   });
 
-  it("hujjat yo'q bo'lsa — fayl yuborishni so'raydi", async () => {
+  it("hujjat tanlanmagan bo'lsa — barcha hujjatlar bo'yicha so'raydi", async () => {
     const t = setupBot();
     await t.sendText("Savol?");
-    expect(t.lastText()).toBe(TEXT.noDocuments);
-    expect(t.services.ask).not.toHaveBeenCalled();
-  });
-
-  it("hujjat bor, lekin tanlanmagan — /docs ni taklif qiladi", async () => {
-    const t = setupBot();
-    t.services.listDocuments.mockResolvedValue([makeDoc()]);
-    await t.sendText("Savol?");
-    expect(t.lastText()).toBe(TEXT.selectFirst);
+    expect(t.services.ask).toHaveBeenCalledWith(USER_ID, "Savol?", undefined);
   });
 
   it("backend AppError xabari foydalanuvchiga o'zbekcha ko'rsatiladi", async () => {
@@ -116,32 +108,18 @@ describe("savol-javob", () => {
     expect(t.services.indexDocument).toHaveBeenCalledTimes(1);
   });
 
-  it("juda uzun savol rad etiladi", async () => {
+  it("uzun javob bir nechta xabarda, manba faqat oxirgisida", async () => {
     const t = setupBot();
-    await t.sendText("a".repeat(2001));
-    expect(t.lastText()).toMatch(/2000/);
-  });
-
-  it("juda uzun savol (limitdan oshsa) — tushunarli xabar beradi va ask chaqirilmaydi", async () => {
-    const t = setupBot();
-    t.services.getSelectedDocument.mockResolvedValue(makeDoc());
-    await t.sendText("a".repeat(2001));
-    expect(t.lastText()).toBe("Savol 2 dan 2000 belgigacha bo'lishi kerak.");
-    expect(t.services.ask).not.toHaveBeenCalled();
-  });
-
-  it("hujjat hali 'processing' holatida bo'lsa — savolga javob izlamaydi", async () => {
-    const t = setupBot();
-    t.services.getSelectedDocument.mockResolvedValue(null);
-    t.services.listDocuments.mockResolvedValue([makeDoc({ status: "processing" })]);
-    await t.sendText("Ta'til necha kun?");
-    expect(t.lastText()).toBe(TEXT.selectFirst);
-    expect(t.services.ask).not.toHaveBeenCalled();
+    t.services.ask.mockResolvedValue({ ...found, answer: "so'z ".repeat(1500) });
+    await t.sendText("Savol?");
+    const texts = t.sent().map((c) => String(c.payload.text));
+    expect(texts.length).toBeGreaterThan(1);
+    expect(texts.filter((x) => x.includes("Manba"))).toEqual([texts.at(-1)]);
   });
 });
 
 describe("fayl yuborish", () => {
-  it("PDF: yuklab oladi, indekslaydi, tanlaydi va holat xabarini yangilaydi", async () => {
+  it("PDF: yuklab oladi, indekslaydi, eski tanlovni bekor qiladi va holat xabarini yangilaydi", async () => {
     const t = setupBot();
     await t.sendDocument({ file_name: "mehnat-qoidalari.pdf", mime_type: "application/pdf", file_size: 1000 });
 
@@ -153,7 +131,7 @@ describe("fayl yuborish", () => {
       mimeType: "application/pdf",
       bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
     });
-    expect(t.services.selectDocument).toHaveBeenCalledWith(USER_ID, DOC_ID);
+    expect(t.services.selectDocument).toHaveBeenCalledWith(USER_ID, null);
     const edit = t.sent("editMessageText")[0]!.payload;
     expect(edit).toMatchObject({ chat_id: CHAT_ID, message_id: 100 });
     expect(edit.text).toContain("tayyor: 3 sahifa");
@@ -197,8 +175,6 @@ describe("fayl yuborish", () => {
     expect(t.services.indexDocument).toHaveBeenCalledTimes(2);
     expect(t.services.indexDocument).toHaveBeenCalledWith(USER_ID, expect.objectContaining({ name: "bir.pdf" }));
     expect(t.services.indexDocument).toHaveBeenCalledWith(USER_ID, expect.objectContaining({ name: "ikki.docx" }));
-    expect(t.services.selectDocument).toHaveBeenCalledWith(USER_ID, doc1.id);
-    expect(t.services.selectDocument).toHaveBeenCalledWith(USER_ID, doc2.id);
     expect(t.sent("editMessageText")).toHaveLength(2);
   });
 
@@ -277,7 +253,15 @@ describe("/docs", () => {
     expect(t.sent("editMessageText")).toHaveLength(1);
   });
 
-  it("allaqachon tanlangan hujjatni qayta bosish xato bermaydi (message is not modified)", async () => {
+  it("tanlangan hujjatni yana bosish tanlovni bekor qiladi", async () => {
+    const t = setupBot();
+    t.services.listDocuments.mockResolvedValue(docs);
+    t.services.getSelectedDocument.mockResolvedValue(docs[0]!);
+    await t.sendCallback(`sel:${DOC_ID}`);
+    expect(t.services.selectDocument).toHaveBeenCalledWith(USER_ID, null);
+  });
+
+  it("ro'yxat o'zgarmasa ham tugma xato bermaydi (message is not modified)", async () => {
     const t = setupBot({}, (method) =>
       method === "editMessageText"
         ? { ok: false, error_code: 400, description: "Bad Request: message is not modified: specified new message content is exactly the same" }

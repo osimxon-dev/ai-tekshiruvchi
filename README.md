@@ -1,15 +1,16 @@
 # Hujjat Yordamchi
 
-O'zbek tilidagi AI yordamchi. Hujjat (PDF, DOCX yoki TXT) yuklaysiz, keyin unga lotin yoki kirill yozuvida savol berasiz.
-Javob **faqat shu hujjatdan** olinadi va manbasi (hujjat nomi, sahifa) bilan ko'rsatiladi. Hujjatda javob bo'lmasa, yordamchi
-"topilmadi" deydi va o'zidan to'qimaydi.
+O'zbek tilidagi AI yordamchi. Telegram bot istalgan savolga javob beradi va siz yuklagan hujjatlardan (PDF, DOCX, TXT) qidiradi.
+Hujjatdan olingan javob manbasi (hujjat nomi, sahifa) bilan ko'rsatiladi, manbasiz javob umumiy bilimdan bo'ladi.
+Desktop ilova esa **faqat hujjatdan** javob beradi: topilmasa, "topilmadi" deydi.
 
 ## Nima qila oladi
 
 - **Hujjat yuklash:** PDF, DOCX, TXT. Matn bo'laklarga bo'linib, vektor qidiruv uchun indekslanadi.
 - **Manbali javob:** har bir javobda hujjat nomi va sahifa ko'rsatiladi.
 - **Ikki yozuv:** lotin va kirill yozuvida savol berish mumkin.
-- **"Topilmadi" qoidasi:** hujjatda yo'q savolga yordamchi javob to'qimaydi.
+- **Umumiy assistent (bot):** hujjatda yo'q savolga umumiy bilimdan, manbasiz javob beradi.
+- **"Topilmadi" qoidasi (desktop va API):** hujjatda yo'q savolga javob to'qilmaydi.
 - **Ikki platforma:** Telegram bot va desktop ilova, ikkalasi bitta backend bilan ishlaydi.
 
 ## Natijalar
@@ -21,16 +22,15 @@ Javob **faqat shu hujjatdan** olinadi va manbasi (hujjat nomi, sahifa) bilan ko'
 
 ### Telegram bot (tavsiya etiladi)
 1. Telegram'da **@pgaiassistantbot** ni oching va `/start` yozing.
-2. Hujjat faylini botga yuboring (PDF, DOCX yoki TXT).
-3. Bot hujjatni indekslaydi va "tayyor" deganidan keyin savol yozing.
-4. Javob manbasi bilan keladi.
+2. Istalgan savolni yozing.
+3. Hujjatlaringizdan javob olish uchun fayl yuboring (PDF, DOCX yoki TXT) va "tayyor" deganidan keyin savol bering.
 
 | Buyruq | Vazifasi |
 |---|---|
 | `/start`, `/help` | Qo'llanma |
 | Fayl yuborish | Hujjatni yuklab, indekslaydi |
-| `/docs` | Hujjatlar ro'yxati: tanlash va o'chirish |
-| Oddiy matn | Tanlangan hujjatdan manbali javob |
+| `/docs` | Hujjatlar ro'yxati: faqat bittasidan qidirish yoki o'chirish |
+| Oddiy matn | Hujjatlardan manbali javob, topilmasa umumiy javob |
 | `/clear` | Suhbatni tozalash va hujjat tanlovini bekor qilish |
 | `/connect` | Desktop ilovani ulash uchun 6 xonali kod (10 daqiqa amal qiladi) |
 

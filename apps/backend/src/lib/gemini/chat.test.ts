@@ -38,6 +38,14 @@ describe("createGeminiChatClient", () => {
     expect(body.generationConfig).toEqual({ responseMimeType: "application/json", responseSchema: { type: "OBJECT" } });
   });
 
+  it("generateText JSON rejimisiz oddiy matn qaytaradi", async () => {
+    const fetchImpl = queuedFetch(jsonResponse({ candidates: [{ content: { parts: [{ text: "Salom!" }] } }] }));
+    const client = createGeminiChatClient({ apiKey: "k", model: "m", fetchImpl });
+    expect(await client.generateText({ system: "SYS", prompt: "Salom" })).toBe("Salom!");
+    const body = JSON.parse((fetchImpl.mock.calls[0]![1] as RequestInit).body as string);
+    expect(body.generationConfig).toEqual({});
+  });
+
   it("temperature berilsa yuboradi", async () => {
     const fetchImpl = queuedFetch(jsonResponse({ candidates: [{ content: { parts: [{ text: "{}" }] } }] }));
     const client = createGeminiChatClient({ apiKey: "k", model: "m", temperature: 0.2, fetchImpl });

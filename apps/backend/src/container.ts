@@ -16,6 +16,7 @@ import {
 } from "./repositories";
 import {
   createAnswerService,
+  createAssistantService,
   createConnectService,
   createDocumentService,
   createHistoryService,
@@ -75,6 +76,7 @@ export function buildContainer(env: Env, logger: Logger = createLogger(env.LOG_L
     services,
     telegram: buildTelegram(env, logger, maxUploadBytes, {
       ...services,
+      assistant: createAssistantService({ answers: services.answers, chat }),
       selection: createSelectionService({ users, documents }),
       history: createHistoryService(createChatHistoryRepository(db)),
     }),
