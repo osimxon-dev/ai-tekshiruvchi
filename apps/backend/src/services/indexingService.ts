@@ -7,12 +7,14 @@ import { detectFileKind, extractPages, MIME_BY_KIND } from "../lib/extract";
 import type { EmbeddingClient } from "../lib/gemini/embedding";
 import type { Logger } from "../lib/logger";
 import { normalizeForEmbedding } from "../lib/transliterate";
+import type { OcrService } from "./ocrService";
 
 export interface IndexingDeps {
   documents: DocumentRepository;
   chunks: ChunkRepository;
   storage: StorageRepository;
   embeddings: EmbeddingClient;
+  ocr?: OcrService;
   logger: Logger;
   chunkOptions: ChunkOptions;
   maxUploadBytes?: number;
@@ -35,15 +37,16 @@ export function buildStoragePath(userId: string, kind: FileKind, id: string = ra
 }
 
 /** Faylni tahlil qiladi: turini aniqlaydi, matnni ajratadi, bo'laklarga bo'ladi. */
-export async function prepareDocument(file: UploadedFile, options: ChunkOptions): Promise<PreparedDocument> {
+export async function prepareDocument(file: UploadedFile, options: ChunkOptions, ocr?: OcrService): Promise<PreparedDocument> {
   if (file.bytes.byteLength === 0) throw new AppError("EMPTY_DOCUMENT", "Fayl bo'sh.");
   const kind = detectFileKind(file.name, file.bytes);
   const pages = await extractPages(kind, file.bytes);
-  const chunks = chunkPages(pages, options);
+  let chunks = chunkPages(pages, options);
+  if (chunks.length === 0 && kind === "pdf" && ocr) chunks = chunkPages(await ocr.readPdf(file.bytes, pages.length), options);
   if (chunks.length === 0) {
     throw new AppError(
       "EMPTY_DOCUMENT",
-      "Hujjatdan matn ajratib bo'lmadi. Skanerlangan (rasm ko'rinishidagi) PDF bo'lishi mumkin.",
+      "Hujjatda o'qib bo'ladigan matn topilmadi.",
     );
   }
   const pageCount = kind === "pdf" ? pages.length : pages.every((p) => p.page !== null) ? pages.length : null;
@@ -68,7 +71,7 @@ export function createIndexingService(deps: IndexingDeps): IndexingService {
         const maxMb = Math.max(1, Math.round(deps.maxUploadBytes / (1024 * 1024)));
         throw new AppError("FILE_TOO_LARGE", `Fayl hajmi ${maxMb} MB dan oshmasligi kerak.`);
       }
-      const prepared = await prepareDocument(file, deps.chunkOptions);
+      const prepared = await prepareDocument(file, deps.chunkOptions, deps.ocr);
       const storagePath = buildStoragePath(userId, prepared.kind);
       const mimeType = MIME_BY_KIND[prepared.kind];
 

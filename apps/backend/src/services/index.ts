@@ -7,3 +7,4 @@ export * from "./documentService";
 export * from "./selectionService";
 export * from "./historyService";
 export * from "./connectService";
+export * from "./ocrService";

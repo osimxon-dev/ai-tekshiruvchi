@@ -19,6 +19,8 @@ export interface TextGenerationRequest {
   history?: ChatTurn[];
   /** Savolga ilova qilingan rasm yoki audio. */
   file?: MediaFile;
+  /** Uzoq ish (OCR) uchun odatdagi kutish vaqtini uzaytiradi. */
+  timeoutMs?: number;
 }
 
 export interface JsonGenerationRequest extends TextGenerationRequest {
@@ -75,10 +77,10 @@ function isBadRequest(err: unknown): boolean {
 
 export function createGeminiChatClient(opts: GeminiChatOptions): ChatClient {
   const models = [...new Set([opts.model, ...(opts.fallbackModels ?? [])])];
-  const postWithFallback = async (body: unknown): Promise<GenerateContentResponse> => {
+  const postWithFallback = async (body: unknown, timeoutMs = opts.timeoutMs): Promise<GenerateContentResponse> => {
     for (const [i, model] of models.entries()) {
       try {
-        return await geminiPost<GenerateContentResponse>(`models/${model}:generateContent`, body, opts);
+        return await geminiPost<GenerateContentResponse>(`models/${model}:generateContent`, body, { ...opts, timeoutMs });
       } catch (err) {
         if (i === models.length - 1 || isBadRequest(err)) throw err;
         opts.logger?.warn("gemini: falling back", { from: model, to: models[i + 1], error: String(err) });
@@ -86,7 +88,7 @@ export function createGeminiChatClient(opts: GeminiChatOptions): ChatClient {
     }
     throw new Error("unreachable");
   };
-  const generate = async ({ system, prompt, history = [], file }: TextGenerationRequest, config: Record<string, unknown> = {}) => {
+  const generate = async ({ system, prompt, history = [], file, timeoutMs }: TextGenerationRequest, config: Record<string, unknown> = {}) => {
     const res = await postWithFallback(
       {
         systemInstruction: { parts: [{ text: system }] },
@@ -105,6 +107,7 @@ export function createGeminiChatClient(opts: GeminiChatOptions): ChatClient {
           ...(opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
         },
       },
+      timeoutMs,
     );
     return extractResponseText(res);
   };

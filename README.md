@@ -166,7 +166,7 @@ Unit testlar Supabase va Gemini o'rniga soxta obyektlar bilan ishlaydi, API kali
 
 ## Cheklovlar
 - DOCX va TXT da qat'iy sahifa yo'q, shuning uchun manba faqat hujjat nomi bilan ko'rsatiladi.
-- Skanerlangan (rasm ko'rinishidagi) PDF dan matn ajratilmaydi. OCR keyingi bosqichda.
+- Skanerlangan PDF Gemini bilan o'qiladi (OCR): 15 sahifa va 14 MB gacha. Bir qismi matnli, bir qismi skan bo'lgan PDF da faqat matnli sahifalar o'qiladi.
 - Gemini bepul tarifida katta hujjat indekslanganda 429 (limit) xatosi chiqishi mumkin, bir daqiqa kutib qayta yuklang.
 - Bot update'larni xotirada qayta ishlaydi. Server qayta ishga tushsa, ayni paytdagi ish yo'qolishi mumkin.
 - Har savol alohida qidiriladi, suhbat tarixi javob mantig'iga ta'sir qilmaydi.
