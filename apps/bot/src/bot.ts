@@ -28,6 +28,7 @@ const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const MAX_DOCS_IN_LIST = 30;
 const MB = 1024 * 1024;
 const MAX_VOICE_MINUTES = 5;
+const TYPING_REFRESH_MS = 4_000;
 const DEFAULT_IMAGE_QUESTION = "Bu rasmda nima bor? Matn bo'lsa, uni ham yozib ber.";
 
 /** Bir xil matn/tugmani qayta tahrirlash (masalan, ikki marta bosish) Telegram'da 400 beradi — bu xato emas. */
@@ -111,8 +112,19 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     });
   }
 
+  /** Telegram "yozmoqda…" holatini ~5 soniyadan keyin o'chiradi, shuning uchun ish tugaguncha yangilab turiladi. */
+  async function withTyping<T>(ctx: BotContext, work: () => Promise<T>): Promise<T> {
+    const send = () => ctx.replyWithChatAction("typing").catch(() => undefined); // holat ko'rinmasa ham javob to'xtamasin
+    await send();
+    const timer = setInterval(send, TYPING_REFRESH_MS);
+    try {
+      return await work();
+    } finally {
+      clearInterval(timer);
+    }
+  }
+
   async function answerQuestion(ctx: BotContext, question: string): Promise<void> {
-    await ctx.replyWithChatAction("typing");
     const selected = await services.getSelectedDocument(ctx.appUser.id);
     await sendAnswer(ctx, question, await services.ask(ctx.appUser.id, question, selected ? [selected.id] : undefined));
   }
@@ -219,7 +231,7 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     if (question.startsWith("/")) return void (await ctx.reply(TEXT.unknownCommand));
     if (await throttled(ctx)) return;
 
-    await answerQuestion(ctx, question);
+    await withTyping(ctx, () => answerQuestion(ctx, question));
   });
 
   bot.on("message:voice", async (ctx) => {
@@ -227,22 +239,24 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     if (voice.duration > MAX_VOICE_MINUTES * 60) return void (await ctx.reply(TEXT.voiceTooLong(MAX_VOICE_MINUTES)));
     if (await throttled(ctx)) return;
 
-    await ctx.replyWithChatAction("typing");
-    const bytes = await download(ctx, voice.file_id);
-    const question = await services.transcribe({ mimeType: voice.mime_type ?? "audio/ogg", bytes });
-    if (!question) return void (await ctx.reply(TEXT.noSpeech));
-    await ctx.reply(TEXT.heard(question), HTML);
-    await answerQuestion(ctx, question);
+    await withTyping(ctx, async () => {
+      const bytes = await download(ctx, voice.file_id);
+      const question = await services.transcribe({ mimeType: voice.mime_type ?? "audio/ogg", bytes });
+      if (!question) return void (await ctx.reply(TEXT.noSpeech));
+      await ctx.reply(TEXT.heard(question), HTML);
+      await answerQuestion(ctx, question);
+    });
   });
 
   bot.on("message:photo", async (ctx) => {
     if (await throttled(ctx)) return;
 
-    await ctx.replyWithChatAction("typing");
-    const bytes = await download(ctx, ctx.message.photo.at(-1)!.file_id); // oxirgisi — eng kattasi
-    const question = ctx.message.caption?.trim() || DEFAULT_IMAGE_QUESTION;
-    const response = await services.askAboutImage(ctx.appUser.id, question, { mimeType: "image/jpeg", bytes });
-    await sendAnswer(ctx, `[Rasm] ${question}`, response);
+    await withTyping(ctx, async () => {
+      const bytes = await download(ctx, ctx.message.photo.at(-1)!.file_id); // oxirgisi — eng kattasi
+      const question = ctx.message.caption?.trim() || DEFAULT_IMAGE_QUESTION;
+      const response = await services.askAboutImage(ctx.appUser.id, question, { mimeType: "image/jpeg", bytes });
+      await sendAnswer(ctx, `[Rasm] ${question}`, response);
+    });
   });
 
   bot.on("message", (ctx) => ctx.reply("Hozircha matn, ovozli xabar, rasm va PDF, DOCX yoki TXT fayllarni tushunaman. Yordam: /help"));
