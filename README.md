@@ -150,6 +150,11 @@ To'liq ro'yxat: [docs/api.md](docs/api.md).
 pnpm test
 pnpm typecheck
 ```
+Javob sifatini haqiqiy Gemini bilan tekshirish (20 savol, bepul kalitda ~2 daqiqa, bazaga tegmaydi):
+```bash
+pnpm --filter @hujjat/backend eval
+```
+
 Unit testlar Supabase va Gemini o'rniga soxta obyektlar bilan ishlaydi, API kalitlari kerak emas.
 
 ## Rate limit va limitdan ozod qilish

@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "sample:pdf": "tsx scripts/make-sample-pdf.ts",
     "check:gemini": "tsx --env-file-if-exists=.env scripts/check-gemini.ts",
+    "eval": "tsx --env-file-if-exists=.env scripts/eval.ts",
     "set-webhook": "tsx --env-file-if-exists=.env scripts/set-webhook.ts"
   },
   "dependencies": {
